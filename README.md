@@ -138,13 +138,23 @@ python3 scripts/subset-tag-font.py /原字体路径/LXGWWenKai-Medium.ttf /许�
 
 ## GitHub 协作
 
-私密仓库：[31exist/majiang](https://github.com/31exist/majiang)，主分支`main`。按改动范围检查后commit、push，不强推、不自动发布小程序。
+私密仓库：[31exist/majiang](https://github.com/31exist/majiang)。使用两个长期分支：
+
+- `main`：已确认的发布版本，不承载日常开发中的改动。
+- `develop`：固定开发分支，后续代码、资源与文档持续在这里修改、commit、push，无需每次询问是否新建分支。
+
+日常按改动范围检查后提交：
 
 ```bash
+git switch develop
 git status
 git add <本次修改的文件>
 git commit -m "简要说明改动"
-git push origin main
+git push origin develop
 ```
 
-`.gitignore`排除编译产物、依赖、本机配置、环境变量和密钥。推送完成后核对远端提交；如推送失败，明确告知本地已提交与远端未更新的区别。
+用户明确说“上线”时，发起或更新`develop → main`的PR，给出完整diff并提醒review；review完成且无阻塞后，按本次上线授权合并。保留`develop`，优先普通merge，合并后同步主分支改动，后续仍在`develop`开发。未明确说上线时不主动合并。
+
+交付提供本次diff链接，用户自行复制到Chrome查看，不主动打开浏览器。`.gitignore`排除编译产物、依赖、本机配置、环境变量和密钥。推送后核对远端提交，不强推；失败时区分本地已提交与远端未更新。
+
+**合并GitHub代码不等同于发布微信小程序。** 云函数部署、数据库变更和微信平台上线仍需单独明确安排。
