@@ -1,0 +1,33 @@
+/* Shared visual rules for all three pages. Amount formatting remains in utils/money.js. */
+page {
+  --color-background: #fff7ee;
+  --color-surface: #ffffff;
+  --color-text: #392a24;
+  --color-text-secondary: #76665f;
+  --color-text-meta: #806854;
+  --color-brand: #c9362e;
+  --color-brand-pressed: #b72b24;
+  --color-win: #bc443d;
+  --color-loss: #26704a;
+  --color-zero: #8b6b53;
+  --color-border: #eee0d4;
+  --color-pressed: #f1d5bf;
+  --color-disabled-text: #8b7768;
+  --color-disabled-background: #f2e8dd;
+  --radius-card: 32rpx;
+  --radius-control: 22rpx;
+  --shadow-card: 0 6rpx 22rpx rgba(93, 60, 36, .04);
+  --font-caption: 28rpx;
+  --font-body: 32rpx;
+  --font-field: 34rpx;
+  --font-page-title: 52rpx;
+  --font-month-title: 48rpx;
+  --font-action: 40rpx;
+  --font-numbers: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+button { font-family: inherit; }

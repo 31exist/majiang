@@ -1,0 +1,17 @@
+# HBuilderX / uni-app 编译产物与本机配置
+unpackage/
+.hbuilderx/
+.DS_Store
+project.private.config.json
+
+# 安装依赖、日志和临时文件
+node_modules/
+*.log
+*.tmp
+
+# 本机环境变量与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key

@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const {runtime,row}=require('./tests/cloud-harness.cjs');
+(async()=>{
+ const data=Array.from({length:400},(_,i)=>{const d=new Date(Date.UTC(2025,7,1+i)).toISOString().slice(0,10);return row(d,i%2?i:-i,'r'+String(i).padStart(5,'0'))});data.push(row('2026-10-01',80,'r00401'),row('2026-10-23',-20,'r00402'),row('2026-10-23',500,'other','u2'));
+ const expected=start=>{const a=data.filter(x=>x._openid==='u1');return {total:a.filter(x=>!start||x.date>=start).reduce((n,x)=>n+(x.isWin?x.amount:-x.amount),0),month:a.filter(x=>x.date.startsWith('2026-10')).reduce((n,x)=>n+(x.isWin?x.amount:-x.amount),0),year:a.filter(x=>x.date.startsWith('2026')).reduce((n,x)=>n+(x.isWin?x.amount:-x.amount),0)}};
+ let rt=runtime(data);let stats=rt.load('getStats');let out=await stats({});assert.equal(out.success,true);assert.deepEqual(JSON.parse(JSON.stringify(out.data)),expected(''));assert.equal(rt.calls.get,0);assert.equal(rt.calls.aggregate,1);
+ out=await stats({startDate:'2026-10-23'});assert.deepEqual(JSON.parse(JSON.stringify(out.data)),expected('2026-10-23'));
+ out=await stats({startDate:'2025-10-01'});assert.deepEqual(JSON.parse(JSON.stringify(out.data)),expected('2025-10-01'));
+ rt=runtime(data,{unsupported:true});out=await rt.load('getStats')({});assert.equal(out.success,true);assert.equal(out.data.total,expected('').total);assert.ok(rt.calls.get>=5);
+ rt=runtime(data,{aggregateNetworkError:true});await assert.rejects(rt.load('getStats')({}),/network/);assert.equal(rt.calls.get,0);
+ rt=runtime([row('2026-10-01',1),row('2026-10-01',2,'r2')]);assert.equal((await rt.load('getStats')({})).success,false);assert.equal((await rt.load('getMonthList')({year:2026,month:10})).success,false);assert.equal((await rt.load('getRecord')({date:'2026-10-01'})).success,false);assert.equal((await rt.load('addRecord')({date:'2026-10-01',amount:10,isWin:true})).success,false);assert.equal(rt.calls.update,0);
+ rt=runtime(Array.from({length:31},(_,i)=>row(`2026-01-${String(i+1).padStart(2,'0')}`,i,'jan'+i)).concat([row('2026-02-01',999,'feb'),row('2026-01-01',999,'other','u2')]));out=await rt.load('getMonthList')({year:2026,month:1});assert.equal(out.data.length,31);assert.equal(out.data.at(-1).date,'2026-01-31');assert.equal((await rt.load('getMonthList')({year:'2026',month:1})).success,false);
+ rt=runtime([]);const add=rt.load('addRecord');const saves=await Promise.all([add({date:'2026-10-23',amount:100,isWin:true}),add({date:'2026-10-23',amount:80,isWin:false})]);assert.ok(saves.every(x=>x.success));assert.equal(rt.rows.length,1);assert.equal(rt.rows[0].amount,80);assert.equal(rt.rows[0].isWin,false);assert.equal(Object.hasOwn(rt.rows[0],'signed'),false);const created=rt.rows[0].createdAt;await add({date:'2026-10-23',amount:0,isWin:true});assert.equal(rt.rows[0].amount,0);assert.equal(Object.hasOwn(rt.rows[0],'signed'),false);assert.equal(rt.rows[0].createdAt,created);
+ for(const event of [{amount:-1,isWin:true},{amount:1.5,isWin:true},{amount:100000,isWin:true},{amount:'10',isWin:true},{amount:1,isWin:'false'}])assert.equal((await add({date:'2026-10-23',...event})).success,false);
+ assert.equal((await add({date:'2026-10-24',amount:1,isWin:true})).success,false);assert.equal((await add({date:'2026-02-30',amount:1,isWin:true})).success,false);
+ rt=runtime([row('2026-12-31',10),row('2027-01-01',30,'r2')],{clock:'2026-12-31T16:30:00Z'});out=await rt.load('getStats')({});assert.equal(out.data.year,30);assert.equal(out.data.month,30);
+ rt=runtime([]);out=await rt.load('getStats')({});assert.equal(out.data.total,0);assert.equal((await rt.load('getRecord')({date:'2026-10-22'})).data,null);
+ rt=runtime([{...row('2026-10-23',1),amount:1.5}]);assert.equal((await rt.load('getStats')({})).success,false);
+ rt=runtime([{...row('2026-10-23',-80),signed:99999}]);assert.equal((await rt.load('getStats')({})).data.total,-80);assert.equal(Object.hasOwn((await rt.load('getRecord')({date:'2026-10-23'})).data,'signed'),false);
+ console.log('PASS: numeric aggregate vs old totals (402 records), operator fallback pagination, user isolation, range/month/year independence, unique-index race recovery, duplicate refusal, validation, zero/update timestamps, network errors, Shanghai year boundary and empty data.');
+})().catch(e=>{console.error(e);process.exit(1)});

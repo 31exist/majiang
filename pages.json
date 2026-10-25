@@ -1,0 +1,66 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "",
+        "enablePullDownRefresh": true,
+        "backgroundColor": "#FFF7EE",
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#FFF7EE",
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/record/record",
+      "style": {
+        "navigationBarTitleText": "",
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#FFF7EE",
+        "backgroundColor": "#FFF7EE"
+      }
+    },
+    {
+      "path": "pages/calendar/calendar",
+      "style": {
+        "navigationBarTitleText": "",
+        "backgroundColor": "#FFF7EE",
+        "disableScroll": false,
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#FFF7EE",
+        "enablePullDownRefresh": true
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "",
+    "navigationBarBackgroundColor": "#FFF7EE",
+    "backgroundColor": "#FFF7EE"
+  },
+  "tabBar": {
+    "color": "#76665F",
+    "selectedColor": "#C9362E",
+    "backgroundColor": "#FFFCF7",
+    "borderStyle": "black",
+    "fontSize": "18px",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "记账",
+        "iconPath": "static/home/record.png",
+        "selectedIconPath": "static/home/record-active.png"
+      },
+      {
+        "pagePath": "pages/calendar/calendar",
+        "text": "赢钱日历",
+        "iconPath": "static/home/calendar.png",
+        "selectedIconPath": "static/home/calendar-active.png"
+      }
+    ],
+    "height": "64px",
+    "iconWidth": "44px",
+    "spacing": "0px"
+  },
+  "uniIdRouter": {}
+}
