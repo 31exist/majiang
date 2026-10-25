@@ -38,6 +38,44 @@ for (const file of [...pages, 'pages.json']) {
 for (const file of references) assert.ok(fs.existsSync(path.join(root, file)), `missing resource ${file}`);
 const assets = fs.readdirSync(path.join(root, 'static/home')).filter(x => !x.startsWith('.')).map(x => 'static/home/' + x);
 assert.deepEqual(new Set(assets), references, 'unreferenced or missing static resources');
+// Inspect the embedded font itself: renamed labels must not silently fall back to a different font.
+const fontCSS = read('styles/tag-font.css');
+const fontData = fontCSS.match(/data:font\/woff;base64,([^"\)]+)/);
+assert.ok(fontData, 'missing embedded label font');
+const woff = Buffer.from(fontData[1], 'base64');
+assert.equal(woff.toString('ascii', 0, 4), 'wOFF');
+let cmap;
+for (let i = 0; i < woff.readUInt16BE(12); i++) {
+  const table = 44 + i * 20;
+  if (woff.toString('ascii', table, table + 4) !== 'cmap') continue;
+  const offset = woff.readUInt32BE(table + 4), length = woff.readUInt32BE(table + 8);
+  const data = woff.subarray(offset, offset + length);
+  cmap = length < woff.readUInt32BE(table + 12) ? require('node:zlib').inflateSync(data) : data;
+}
+assert.ok(cmap, 'label font has no character map');
+const glyphs = new Set();
+for (let i = 0; i < cmap.readUInt16BE(2); i++) {
+  const entry = 4 + i * 8, platform = cmap.readUInt16BE(entry), encoding = cmap.readUInt16BE(entry + 2);
+  if (platform !== 0 && !(platform === 3 && encoding === 1)) continue;
+  const offset = cmap.readUInt32BE(entry + 4);
+  if (cmap.readUInt16BE(offset) !== 4) continue;
+  const segments = cmap.readUInt16BE(offset + 6) / 2;
+  for (let segment = 0; segment < segments; segment++) {
+    const end = cmap.readUInt16BE(offset + 14 + segment * 2);
+    const start = cmap.readUInt16BE(offset + 16 + segments * 2 + segment * 2);
+    const delta = cmap.readInt16BE(offset + 16 + segments * 4 + segment * 2);
+    const rangePosition = offset + 16 + segments * 6 + segment * 2;
+    const range = cmap.readUInt16BE(rangePosition);
+    for (let code = start; code <= end && code < 0xffff; code++) {
+      const glyph = range ? cmap.readUInt16BE(rangePosition + range + (code - start) * 2) : code;
+      if ((!range || glyph) && ((glyph + delta) & 0xffff)) glyphs.add(code);
+    }
+  }
+}
+const labels = [...read('utils/stats-range.js').matchAll(/name: '([^']+)'/g)].map(match => match[1]);
+for (const character of new Set(labels.join('') + '0123456789年月日起')) {
+  assert.ok(glyphs.has(character.codePointAt(0)), `label font missing "${character}"; regenerate scripts/subset-tag-font.py`);
+}
 function inspect(directory) {
   const entries = fs.readdirSync(directory, { withFileTypes: true });
   assert.ok(entries.length, `empty source directory ${directory}`);
@@ -50,4 +88,4 @@ inspect(root);
 for (const match of read('README.md').matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
   if (!/^(?:https?:|#)/.test(match[1])) assert.ok(fs.existsSync(path.join(root, match[1].split('#')[0])), `broken README link ${match[1]}`);
 }
-console.log(`PASS: ${pairs.length} text/background contrast pairs >= 4.5:1; all 3 pages share defined tokens, stable loading regions, 128rpx keypad; ${assets.length} assets all referenced; no empty source folders or broken README links.`);
+console.log(`PASS: ${pairs.length} text/background contrast pairs >= 4.5:1; all 3 pages share defined tokens, stable loading regions, 128rpx keypad; ${assets.length} assets all referenced; label glyphs covered; no empty source folders or broken README links.`);
