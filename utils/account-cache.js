@@ -61,7 +61,7 @@ function baseDateKeys(date) { return ['total', `year:${date.slice(0, 4)}`, `mont
 function rangeIncludesDate(key, date) {
   return /^total:\d{4}-\d{2}-\d{2}$/.test(key) && date >= key.slice(6);
 }
-export function dateKeys(date) {
+function dateKeys(date) {
   // Include ranges that are only in flight, not yet present on disk.
   const known = new Set([...Object.keys(state.entries), ...revisions.keys()]);
   return [...baseDateKeys(date), ...[...known].filter(key => rangeIncludesDate(key, date))];

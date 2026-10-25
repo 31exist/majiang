@@ -1,7 +1,7 @@
 import { peekCache, storeCacheBatch, sharedQuery, setCacheOwner, cacheStamp, assertCacheStamp, beginWrite, finishWrite, invalidateAccountCache, isCacheInvalidated, resetToken, assertResetToken, scopeRevision, invalidatedError } from './account-cache.js';
 export { invalidateAccountCache, isCacheInvalidated };
 
-export function callCloud(name, data = {}) {
+function callCloud(name, data = {}) {
   return new Promise((resolve, reject) => {
     // #ifdef MP-WEIXIN
     if (typeof wx === 'undefined' || !wx.cloud) { reject(new Error('云开发未初始化')); return; }
@@ -48,7 +48,7 @@ async function readOwner(scopes) {
   assertResetToken(reset);
   if (revision !== scopeRevision(scopes)) throw invalidatedError();
 }
-export function statsPeriod() {
+function statsPeriod() {
   const date = new Date(Date.now() + 8 * 60 * 60 * 1000);
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
 }
