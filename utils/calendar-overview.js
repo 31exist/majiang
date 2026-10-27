@@ -1,25 +1,25 @@
 import { MIN_RECORD_DATE } from './date-picker.js';
 
-export const OVERVIEW_PAGE_SIZE = 6;
-export const OVERVIEW_RANGES = [
-  { value: '3', label: '近3个月' },
-  { value: '6', label: '近半年' },
-  { value: 'year', label: '今年' }
-];
-
-// Recent ranges include the current month. Never request future/pre-launch months.
-export function overviewMonths(range, todayDate) {
-  if (!OVERVIEW_RANGES.some(item => item.value === range)) return [];
+// Browsing starts at this month and ends at launch, across year boundaries.
+export function overviewMonths(todayDate) {
   const [year, month] = todayDate.split('-').map(Number);
   const last = year * 12 + month - 1;
   const [minYear, minMonth] = MIN_RECORD_DATE.split('-').map(Number);
-  const first = Math.max(minYear * 12 + minMonth - 1, range === 'year' ? year * 12 : last - Number(range) + 1);
+  const first = minYear * 12 + minMonth - 1;
   const result = [];
   for (let index = last; index >= first; index--) {
     const y = Math.floor(index / 12), m = index % 12 + 1;
     result.push({ key: `${y}-${String(m).padStart(2, '0')}`, year: y, month: m });
   }
   return result;
+}
+
+// Include a partly visible row so the initial list fills the viewport and can scroll.
+// Invalid measurements fall back to four cards; callers clamp to remaining months.
+export function overviewPageSize(windowHeight, gridTop, cardHeight, rowGap) {
+  if (![windowHeight, gridTop, cardHeight, rowGap].every(Number.isFinite) || windowHeight <= 0 || cardHeight <= 0 || rowGap < 0) return 4;
+  const available = Math.max(0, windowHeight - gridTop);
+  return Math.max(1, Math.ceil((available - .01) / (cardHeight + rowGap))) * 2;
 }
 
 // All mini calendars reserve six full weeks. No lunar calculation or display.

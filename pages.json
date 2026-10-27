@@ -39,7 +39,7 @@
         "navigationBarBackgroundColor": "#FFF7EE",
         "backgroundColor": "#FFF7EE",
         "enablePullDownRefresh": true,
-        "onReachBottomDistance": 160
+        "onReachBottomDistance": 50
       }
     }
   ],

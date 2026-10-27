@@ -1,17 +1,13 @@
 <template>
-  <view class="overview-page">
+  <view class="overview-page" @touchmove="allowPagination">
     <view class="overview-heading">
       <text class="overview-title">多月日历</text>
       <button class="back-button" hover-class="button-pressed" @tap="backToMonth">返回单月</button>
     </view>
-    <view class="range-controls" role="group" aria-label="查看范围">
-      <button v-for="item in ranges" :key="item.value" class="range-button" :class="{ 'range-active': range === item.value }" :aria-pressed="range === item.value" hover-class="button-pressed" @tap="selectRange(item.value)">{{ item.label }}</button>
-    </view>
-    <view class="range-caption"><text>{{ rangeCaption }}</text><text>点月份看详情</text></view>
     <view class="month-grid">
       <button v-for="card in cards" :key="card.key" class="mini-month" :aria-label="monthLabel(card)" :aria-busy="card.status === 'loading'" hover-class="month-pressed" @tap="onMonthTap(card.key)">
         <view class="mini-heading">
-          <text class="mini-month-name">{{ card.month }}月</text>
+          <text class="mini-month-name"><text class="mini-year">{{ card.year }}年 </text>{{ card.month }}月</text>
           <text class="mini-total" :class="card.status === 'ready' ? amountClass(card.total) : 'neutral'">{{ card.status === 'ready' ? card.money.text + '元' : '--' }}</text>
         </view>
         <view class="mini-calendar">
@@ -31,7 +27,6 @@
         </view>
       </button>
     </view>
-    <view class="overview-legend"><text class="pos">赢</text><text class="neg">输</text><text class="zero">平＝已记0元</text><text>空白＝未记账</text></view>
   </view>
 </template>
 
@@ -39,23 +34,31 @@
 import { getMonthMap, today } from '@/utils/storage.js';
 import { invalidateAccountCache, isCacheInvalidated } from '@/utils/api.js';
 import { formatMoney } from '@/utils/money.js';
-import { OVERVIEW_PAGE_SIZE, OVERVIEW_RANGES, overviewMonths, overviewGrid } from '@/utils/calendar-overview.js';
+import { overviewMonths, overviewGrid, overviewPageSize } from '@/utils/calendar-overview.js';
+
+function windowMetrics() {
+  try { return typeof uni.getWindowInfo === 'function' ? uni.getWindowInfo() : uni.getSystemInfoSync(); }
+  catch (error) { return { windowWidth: 375, windowHeight: 650 }; }
+}
+
+function estimatedPageSize() {
+  const { windowWidth, windowHeight } = windowMetrics();
+  const scale = windowWidth / 750;
+  return overviewPageSize(windowHeight, 44 + 52 * scale, 228 + 124 * scale, 20 * scale);
+}
 
 export default {
   data() {
     const todayDate = today();
+    const pageSize = estimatedPageSize();
     return {
-      todayDate, range: '6', ranges: OVERVIEW_RANGES, weekNames: ['一', '二', '三', '四', '五', '六', '日'],
-      months: overviewMonths('6', todayDate).map(item => ({ ...item, dateMap: {}, status: 'loading' })),
-      shownCount: OVERVIEW_PAGE_SIZE, requestId: 0, active: true, loadingBatch: false, pendingMore: false
+      todayDate, weekNames: ['一', '二', '三', '四', '五', '六', '日'],
+      months: overviewMonths(todayDate).map(item => ({ ...item, dateMap: {}, status: 'loading' })),
+      pageSize, shownCount: pageSize, layoutReady: false, unloaded: false,
+      requestId: 0, active: true, loadingBatch: false, pendingMore: false, scrollTop: 0, canLoadMore: false
     };
   },
   computed: {
-    rangeCaption() {
-      if (!this.months.length) return '';
-      const first = this.months[this.months.length - 1], last = this.months[0];
-      return `${first.year}年${first.month}月—${first.year === last.year ? '' : last.year + '年'}${last.month}月`;
-    },
     cards() {
       return this.months.slice(0, this.shownCount).map(item => {
         const total = item.status === 'ready' ? Object.values(item.dateMap).reduce((sum, record) => sum + record.signed, 0) : null;
@@ -63,20 +66,47 @@ export default {
       });
     }
   },
-  onShow() { this.active = true; this.refresh(); },
-  onHide() { this.active = false; this.requestId++; this.loadingBatch = false; this.pendingMore = false; },
-  onUnload() { this.active = false; this.requestId++; },
-  onReachBottom() { this.loadMore(); },
-  onPullDownRefresh() { invalidateAccountCache(); this.refresh(); },
+  onShow() { this.active = true; if (this.layoutReady) this.refresh(); },
+  onReady() { this.prepareLayout(); },
+  onHide() { this.active = false; this.requestId++; this.loadingBatch = false; this.pendingMore = false; this.canLoadMore = false; },
+  onUnload() { this.unloaded = true; this.active = false; this.requestId++; },
+  onPageScroll({ scrollTop }) { if (scrollTop > this.scrollTop) this.canLoadMore = true; this.scrollTop = scrollTop; },
+  onReachBottom() {
+    if (!this.layoutReady || !this.canLoadMore || this.shownCount >= this.months.length) return;
+    this.canLoadMore = false;
+    if (this.loadingBatch) { this.pendingMore = true; return; }
+    return this.loadMore();
+  },
+  onPullDownRefresh() { invalidateAccountCache(); if (this.layoutReady) this.refresh(); else uni.stopPullDownRefresh(); },
   methods: {
+    allowPagination() { if (this.active && this.layoutReady) this.canLoadMore = true; },
+    async prepareLayout() {
+      const pageSize = await this.measurePageSize();
+      if (this.unloaded) return;
+      this.pageSize = pageSize; this.layoutReady = true;
+      await this.refresh(true);
+    },
+    measurePageSize() {
+      const fallback = estimatedPageSize();
+      return new Promise(resolve => {
+        if (typeof uni.createSelectorQuery !== 'function') { resolve(fallback); return; }
+        try {
+          const { windowWidth, windowHeight } = windowMetrics();
+          uni.createSelectorQuery().in(this).select('.month-grid').boundingClientRect().select('.mini-month').boundingClientRect().exec(rects => {
+            const [grid, card] = rects || [];
+            resolve(grid && card ? overviewPageSize(windowHeight, grid.top, card.height, 20 * windowWidth / 750) : fallback);
+          });
+        } catch (error) { resolve(fallback); }
+      });
+    },
     isCurrent(request) { return this.active && request === this.requestId; },
     async refresh(reset = false) {
       if (!this.active) return;
       const request = ++this.requestId;
-      this.pendingMore = false;
+      this.pendingMore = false; this.canLoadMore = false;
       this.todayDate = today();
-      const months = overviewMonths(this.range, this.todayDate);
-      this.shownCount = Math.min(months.length, reset ? OVERVIEW_PAGE_SIZE : Math.max(OVERVIEW_PAGE_SIZE, this.shownCount));
+      const months = overviewMonths(this.todayDate);
+      this.shownCount = Math.min(months.length, reset ? this.pageSize : Math.max(this.pageSize, this.shownCount));
       this.months = months.map((item, index) => ({ ...item, dateMap: {}, status: index < this.shownCount ? 'loading' : 'idle' }));
       this.loadingBatch = true;
       try { await this.fetchMonths(this.months.slice(0, this.shownCount), request); }
@@ -109,11 +139,10 @@ export default {
       }
     },
     async loadMore() {
-      if (!this.active || this.shownCount >= this.months.length) return;
-      if (this.loadingBatch) { this.pendingMore = true; return; }
+      if (!this.active || !this.layoutReady || this.loadingBatch || this.shownCount >= this.months.length) return;
       const request = this.requestId;
       const start = this.shownCount;
-      this.shownCount = Math.min(start + OVERVIEW_PAGE_SIZE, this.months.length);
+      this.shownCount = Math.min(start + this.pageSize, this.months.length);
       this.loadingBatch = true;
       try { await this.fetchMonths(this.months.slice(start, this.shownCount), request); }
       finally { await this.finishBatch(request); }
@@ -123,12 +152,6 @@ export default {
       this.loadingBatch = false;
       // A fast scroll during loading must not lose the request for the next page.
       if (this.pendingMore) { this.pendingMore = false; await this.loadMore(); }
-    },
-    selectRange(range) {
-      if (!this.ranges.some(item => item.value === range) || range === this.range) return;
-      this.range = range;
-      this.refresh(true);
-      uni.pageScrollTo({ scrollTop: 0, duration: 0 });
     },
     onMonthTap(key) {
       const entry = this.months.find(item => item.key === key);
@@ -160,19 +183,16 @@ export default {
 <style scoped>
 .overview-page { box-sizing: border-box; min-height: 100vh; padding: 28rpx 24rpx 40rpx; background: var(--color-background); color: var(--color-text); }
 button::after { border: 0; }
-.overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.overview-heading { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 16rpx; }
 .overview-title { font-size: var(--font-month-title); font-weight: 700; }
 .back-button { min-height: 44px; margin: 0; padding: 12rpx 20rpx; border: 2rpx solid #efd8c8; border-radius: 44rpx; font-size: var(--font-body); font-weight: 600; line-height: 1.5; color: #a3322b; background: #fae4d7; }
 .button-pressed { opacity: .7; }
-.range-controls { display: flex; gap: 6rpx; margin: 24rpx 0; padding: 8rpx; border-radius: var(--radius-control); background: #f2e8dd; }
-.range-button { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 12rpx 0; border-radius: 16rpx; background: transparent; color: var(--color-text-secondary); font-size: var(--font-body); line-height: 1.5; }
-.range-active { background: var(--color-surface); color: var(--color-brand); font-weight: 700; }
-.range-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8rpx; min-height: 48rpx; margin-bottom: 16rpx; color: var(--color-text-secondary); font-size: var(--font-caption); }
-.month-grid { display: flex; flex-wrap: wrap; gap: 20rpx 16rpx; }
+.month-grid { display: flex; flex-wrap: wrap; gap: 20rpx 16rpx; margin-top: 24rpx; }
 .mini-month { box-sizing: border-box; width: calc((100% - 16rpx) / 2); min-width: 0; margin: 0; padding: 20rpx 10rpx 12rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); color: var(--color-text); text-align: left; line-height: 1.3; }
 .month-pressed { background: #fff0e3; }
 .mini-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 4rpx; min-height: 56rpx; padding: 0 4rpx; }
 .mini-month-name { flex-shrink: 0; font-size: 36rpx; font-weight: 700; }
+.mini-year { font-size: 11px; font-weight: 400; color: var(--color-text-secondary); }
 .mini-total { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mini-calendar { position: relative; }
 .week-row { display: flex; margin-bottom: 8rpx; }
@@ -194,7 +214,6 @@ button::after { border: 0; }
 .neutral { color: var(--color-text-secondary); }
 .month-status { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12rpx; border-radius: 16rpx; background: rgba(255,252,248,.9); color: #a64135; font-size: var(--font-caption); }
 .query-spinner { width: 36rpx; height: 36rpx; box-sizing: border-box; border: 3rpx solid #eac8b8; border-top-color: var(--color-brand); border-radius: 50%; animation: query-spin .95s linear infinite; }
-.overview-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12rpx 24rpx; padding-top: 28rpx; color: var(--color-text-secondary); font-size: var(--font-caption); }
 @keyframes query-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .query-spinner { animation: none; } }
 </style>
