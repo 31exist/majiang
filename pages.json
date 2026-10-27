@@ -30,6 +30,17 @@
         "navigationBarBackgroundColor": "#FFF7EE",
         "enablePullDownRefresh": true
       }
+    },
+    {
+      "path": "pages/calendar-overview/calendar-overview",
+      "style": {
+        "navigationBarTitleText": "",
+        "navigationBarTextStyle": "black",
+        "navigationBarBackgroundColor": "#FFF7EE",
+        "backgroundColor": "#FFF7EE",
+        "enablePullDownRefresh": true,
+        "onReachBottomDistance": 160
+      }
     }
   ],
   "globalStyle": {

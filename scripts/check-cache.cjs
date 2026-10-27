@@ -23,7 +23,7 @@ async function client({ mode = 'production', previewNewUser = false, data = [], 
   const server = backend || runtime(data, { owner, clock: () => control.now });
   const functions = new Map();
   const calls = [];
-  const ui = { toasts: [], switches: [], stopped: 0, timers: [], storageWrites: 0, routes: [{ route: 'pages/index/index' }], modals: [], confirm: true };
+  const ui = { toasts: [], switches: [], navigations: [], backs: [], scrolls: [], failBack: false, stopped: 0, timers: [], storageWrites: 0, routes: [{ route: 'pages/index/index' }], modals: [], confirm: true };
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : [control.now])); } static now() { return control.now; } }
   const uni = {
     getStorageSync(key) { if (control.failGet) throw Error('disk read failed'); return store.has(key) ? clone(store.get(key)) : ''; },
@@ -32,6 +32,9 @@ async function client({ mode = 'production', previewNewUser = false, data = [], 
     stopPullDownRefresh() { ui.stopped++; },
     showToast(value) { ui.toasts.push(value); },
     switchTab(value) { ui.switches.push(value); ui.routes = [{ route: value.url.slice(1) }]; },
+    navigateTo(value) { ui.navigations.push(value); },
+    navigateBack(value) { if (ui.failBack) value.fail(); else ui.backs.push(value); },
+    pageScrollTo(value) { ui.scrolls.push(value); },
     showModal(value) { ui.modals.push(value); value.success({ confirm: ui.confirm }); }
   };
   async function direct(name, data) {
@@ -742,6 +745,122 @@ const lastStats = c => c.calls.filter(x => x.name === 'getStats' && !x.data.iden
     assert.equal(c.ui.switches.length, 1);
     const source = fs.readFileSync(path.join(root, 'pages/record/record.vue'), 'utf8');
     assert.match(source, /min-height: calc\(1\.18em \+ 34rpx\)/); assert.match(source, /amount-status/);
+  });
+  await test('overview ranges include this month, cross years and clamp to launch/current boundaries', async () => {
+    const c = await client();
+    const { overviewMonths, overviewGrid } = await c.load('utils/calendar-overview.js');
+    const keys = (range, date) => clean(overviewMonths(range, date).map(item => item.key));
+    assert.deepEqual(keys('6', '2025-01-01'), ['2025-01']);
+    assert.deepEqual(keys('6', '2025-03-31'), ['2025-03', '2025-02', '2025-01']);
+    assert.deepEqual(keys('3', '2026-02-28'), ['2026-02', '2026-01', '2025-12']);
+    assert.equal(keys('year', '2026-10-23').length, 10);
+    assert.equal(keys('year', '2026-10-23').at(-1), '2026-01');
+    assert.deepEqual(keys('bad', '2026-10-23'), []);
+    assert.deepEqual(keys('6', '2024-12-31'), []);
+    for (let year = 2025; year <= 2054; year++) for (let month = 1; month <= 12; month++) {
+      const grid = overviewGrid(year, month), dates = grid.filter(cell => !cell.isEmpty);
+      assert.equal(grid.length, 42);
+      assert.equal(dates.length, new Date(Date.UTC(year, month, 0)).getUTCDate());
+      assert.equal(grid.findIndex(cell => !cell.isEmpty), (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7);
+      assert.equal(dates[0].day, 1); assert.equal(dates.at(-1).day, dates.length);
+      assert.ok(dates.every(cell => !('lunar' in cell)));
+    }
+  });
+  await test('overview paginates at six, deduplicates bottom events, reuses cache and keeps exact amounts', async () => {
+    const c = await client({ data: [...fixtures, row('2026-08-03', 0, 'zero')] });
+    const { instance: page } = await c.page('pages/calendar-overview/calendar-overview.vue');
+    assert.equal(page.cards.length, 6); assert.ok(page.cards.every(card => card.grid.length === 42));
+    await page.refresh();
+    assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 6);
+    assert.equal(page.cards[0].total, 9720); assert.equal(page.cards[1].total, -120);
+    assert.equal(page.cards[2].grid.find(cell => cell.date === '2026-08-03').record.signed, 0);
+    assert.equal(page.resultText(0), '平'); assert.equal(page.cards[3].total, 0);
+    assert.ok(page.cards[3].grid.every(cell => !cell.record));
+    await page.refresh();
+    assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 6);
+    page.range = 'year'; await page.refresh(true);
+    assert.equal(page.cards.length, 6); assert.equal(page.months.length, 10);
+    const loading = page.loadMore(); await Promise.all([page.loadMore(), page.loadMore()]); await loading;
+    assert.equal(page.cards.length, 10);
+    assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 10);
+    await page.loadMore(); assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 10);
+    assert.ok(page.cards.every(card => card.status === 'ready'));
+    await c.api.apiAddRecord('2026-09-15', 99999, true); await page.refresh();
+    assert.equal(page.cards[1].total, 99999); assert.equal(page.cards[1].money.text, '+10万');
+    assert.match(page.monthLabel(page.cards[1]), /9\.9999万/);
+    assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 11);
+  });
+  await test('overview remembers a bottom event while the first batch is still loading', async () => {
+    const c = await client();
+    const { instance: page } = await c.page('pages/calendar-overview/calendar-overview.vue');
+    page.range = 'year';
+    const wait = deferred();
+    c.control.hook = (name, data, next) => name === 'getMonthList' ? wait.promise.then(next) : next();
+    const pending = page.refresh(true); await tick();
+    await page.loadMore(); await page.loadMore();
+    assert.equal(page.cards.length, 6); assert.equal(page.pendingMore, true);
+    wait.resolve(); await pending;
+    assert.equal(page.cards.length, 10); assert.equal(page.pendingMore, false);
+    assert.equal(c.calls.filter(call => call.name === 'getMonthList').length, 10);
+    assert.ok(page.cards.every(card => card.status === 'ready'));
+  });
+  await test('overview failures stay unknown, retry only the failed month, and loading cards cannot navigate', async () => {
+    const c = await client({ data: fixtures });
+    const { instance: page } = await c.page('pages/calendar-overview/calendar-overview.vue');
+    let fail = true;
+    c.control.hook = (name, data, next) => { if (name === 'getMonthList' && data.month === 9 && fail) throw Error('offline'); return next(); };
+    page.onMonthTap('2026-10'); assert.equal(c.ui.backs.length, 0);
+    await page.refresh();
+    assert.equal(page.cards[1].status, 'error'); assert.equal(page.cards[1].total, null); assert.equal(page.cards[1].money, null);
+    assert.equal(page.cards[0].status, 'ready');
+    const count = c.calls.length; fail = false; await page.onMonthTap('2026-09');
+    assert.equal(c.calls.length, count + 1); assert.equal(page.cards[1].total, -120);
+    assert.equal(c.ui.backs.length, 0);
+  });
+  await test('overview range switches, refreshes and hidden pages reject stale requests', async () => {
+    const c = await client({ data: fixtures });
+    const { instance: page, definition } = await c.page('pages/calendar-overview/calendar-overview.vue');
+    const wait = deferred();
+    c.control.hook = (name, data, next) => name === 'getMonthList' && data.month === 5 ? wait.promise.then(next) : next();
+    const old = page.refresh();
+    for (let i = 0; i < 10; i++) await tick();
+    assert.equal(page.loadingBatch, true);
+    page.selectRange('3');
+    for (let i = 0; i < 10; i++) await tick();
+    assert.equal(page.cards.length, 3); assert.equal(page.loadingBatch, false);
+    assert.ok(page.cards.every(card => card.status === 'ready'));
+    wait.resolve(); await old;
+    assert.equal(page.cards.length, 3); assert.equal(page.loadingBatch, false);
+    assert.equal(c.ui.scrolls.length, 1);
+    const queryCount = c.calls.length; page.selectRange('invalid'); page.selectRange('3');
+    assert.equal(c.calls.length, queryCount);
+    c.api.invalidateAccountCache();
+    const hiddenWait = deferred();
+    c.control.hook = (name, data, next) => name === 'getMonthList' ? hiddenWait.promise.then(next) : next();
+    const hidden = page.refresh(); await tick(); definition.onHide.call(page);
+    hiddenWait.resolve(); await hidden;
+    assert.ok(page.cards.every(card => card.status === 'loading'));
+    assert.equal(page.loadingBatch, false);
+    const hiddenCount = c.calls.length; await page.loadMore(); assert.equal(c.calls.length, hiddenCount);
+    c.control.hook = null; definition.onShow.call(page);
+    for (let i = 0; i < 10; i++) await tick();
+    assert.ok(page.cards.every(card => card.status === 'ready'));
+  });
+  await test('overview returns to the selected single month, retaining arrows and handling navigation/storage failures', async () => {
+    const c = await client({ data: fixtures });
+    const { instance: page } = await c.page('pages/calendar-overview/calendar-overview.vue');
+    const { instance: calendar, definition } = await c.page('pages/calendar/calendar.vue');
+    calendar.openOverview(); assert.equal(c.ui.navigations[0].url, '/pages/calendar-overview/calendar-overview');
+    await page.refresh(); page.onMonthTap('2026-09');
+    assert.equal(c.store.get('calendar_target_month'), '2026-09'); assert.equal(c.ui.backs.length, 1);
+    const count = c.calls.length; definition.onShow.call(calendar);
+    for (let i = 0; i < 10; i++) await tick();
+    assert.equal(calendar.year, 2026); assert.equal(calendar.month, 9); assert.equal(calendar.hasData, true);
+    assert.equal(calendar.canGoNextMonth, true); assert.equal(c.calls.length, count);
+    c.control.failSet = true; page.onMonthTap('2026-08'); assert.equal(c.ui.backs.length, 1);
+    assert.ok(c.ui.toasts.some(item => /未能切换月份/.test(item.title)));
+    c.control.failSet = false; c.ui.failBack = true; page.onMonthTap('2026-08');
+    assert.equal(c.ui.switches.at(-1).url, '/pages/calendar/calendar');
   });
   console.log(`\n${passed} groups passed. All cloud calls use in-memory SDK doubles; no production data accessed.`);
 })().catch(error => { console.error(error); process.exitCode = 1; });
