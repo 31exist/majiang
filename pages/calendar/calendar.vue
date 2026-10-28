@@ -6,8 +6,8 @@
       <button class="nav-button" :disabled="!canGoNextMonth" aria-label="下个月" hover-class="button-pressed" @tap="changeMonth(1)">›</button>
     </view>
     <view class="calendar-tools">
-      <button class="today-button" hover-class="button-pressed" @tap="openOverview">多月查看</button>
-      <button class="today-button" hover-class="button-pressed" @tap="backToToday">回到今天</button>
+      <button class="calendar-action" hover-class="calendar-action-pressed" @tap="openOverview">查看多月</button>
+      <button class="calendar-action" hover-class="calendar-action-pressed" @tap="backToToday">回到今天</button>
       <label class="lunar-control"><text>农历</text><switch :checked="showLunar" color="#c9362e" @change="toggleLunar" aria-label="显示农历" /></label>
     </view>
     <view class="calendar-card" :aria-busy="loading">
@@ -61,6 +61,8 @@ export default {
   },
   onShow() {
     this.todayDate = today();
+    // Normal returns start at this month; an explicit month selection is one-shot.
+    [this.year, this.month] = this.todayDate.split('-').map(Number);
     const target = uni.getStorageSync('calendar_target_month');
     if (target) {
       const [year, month] = String(target).split('-').map(Number);
@@ -142,8 +144,7 @@ button::after { border: 0; }
 .month-title { font-size: var(--font-month-title); font-weight: 700; letter-spacing: -1rpx; }
 .button-pressed { opacity: .7; }
 .calendar-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; margin: 26rpx 8rpx; }
-.today-button { min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 8rpx 4rpx; border: 0; border-radius: 0; box-shadow: none; font-size: var(--font-caption); font-weight: 500; color: #a3322b; line-height: 1.5; background: transparent; }
-.lunar-control { min-height: 44px; display: flex; align-items: center; font-size: var(--font-body); }
+.lunar-control { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--calendar-action-text); }
 .lunar-control switch { margin-left: 16rpx; transform: scale(.85); transform-origin: right center; }
 .calendar-card { position: relative; overflow: hidden; padding: 24rpx 14rpx 16rpx; border-radius: var(--radius-card); background: var(--color-surface); border: 2rpx solid var(--color-border); box-shadow: var(--shadow-card); }
 .week-row { display: flex; margin-bottom: 12rpx; }

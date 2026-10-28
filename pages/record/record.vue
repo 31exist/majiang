@@ -24,7 +24,10 @@
     <view class="keypad">
       <view v-for="key in keys" :key="key" class="key-hit-area" @tap="pressKey(key)"><button class="number-key" :class="{ 'text-key': key === '清空' || key === '删除' }" :disabled="!canEdit" hover-class="key-pressed" :hover-start-time="0" :hover-stay-time="60">{{ key }}</button></view>
     </view>
-    <button class="save-button" :disabled="!canEdit || amount === ''" :loading="saving" hover-class="save-pressed" @tap="save">{{ saved ? '已保存' : saving ? '正在保存' : '保存这笔账' }}</button>
+    <button class="save-button" :disabled="!canEdit || amount === ''" hover-class="save-pressed" @tap="save">{{ saved ? '已保存' : saving ? '正在保存' : '保存这笔账' }}</button>
+    <view v-if="writePending && pageVisible" class="saving-mask" role="status" aria-label="正在保存账目" aria-live="polite" @tap.stop @touchmove.stop.prevent>
+      <view class="saving-panel"><view class="saving-spinner" aria-hidden="true"></view><text class="saving-title">正在保存…</text></view>
+    </view>
   </view>
 </template>
 
@@ -34,7 +37,7 @@ import { solarStrToLunar } from '@/utils/lunar.js';
 import { currentNavigationVersion } from '@/utils/app-session.js';
 import { buildDatePicker, MIN_RECORD_DATE } from '@/utils/date-picker.js';
 export default {
-  data() { return { date: today(), todayDate: today(), datePicker: buildDatePicker(today(), today()), isWin: true, amount: '', isEdit: false, pageVisible: true, disposed: false, loading: true, loadError: false, saving: false, saved: false, requestId: 0, keys: ['1','2','3','4','5','6','7','8','9','清空','0','删除'] }; },
+  data() { return { date: today(), todayDate: today(), datePicker: buildDatePicker(today(), today()), isWin: true, amount: '', isEdit: false, pageVisible: true, disposed: false, loading: true, loadError: false, saving: false, writePending: false, saved: false, requestId: 0, keys: ['1','2','3','4','5','6','7','8','9','清空','0','删除'] }; },
   computed: {
     dateBadge() {
       const [year, month, day] = this.todayDate.split('-').map(Number);
@@ -143,10 +146,11 @@ export default {
       const navigation = currentNavigationVersion();
       try {
         if (!await this.confirmOldDate(date)) return;
+        this.writePending = true;
         await addRecord(date, amount, isWin);
         this.saved = true;
-        try { uni.setStorageSync('calendar_target_month', date); } catch (_) { /* save already succeeded */ }
         if (!this.pageVisible || this.disposed || navigation !== currentNavigationVersion()) return;
+        try { uni.setStorageSync('calendar_target_month', date); } catch (_) { /* save already succeeded */ }
         uni.showToast({ title: '记好了', icon: 'success' });
         // Return to the calendar with the saved month selected; duplicate saves stay disabled.
         uni.switchTab({ url: '/pages/calendar/calendar', fail: () => { this.saved = false; uni.showToast({ title: '已保存，请返回日历查看', icon: 'none' }); } });
@@ -154,7 +158,7 @@ export default {
         console.warn('[record] addRecord failed:', e);
         if (!this.pageVisible || this.disposed || navigation !== currentNavigationVersion()) return;
         uni.showToast({ title: this.saved ? '已保存，请返回日历查看' : e.definiteRejection ? '保存失败，内容已保留，请重试' : '未确认保存结果，请查询后核对', icon: 'none' });
-      } finally { this.saving = false; }
+      } finally { this.writePending = false; this.saving = false; }
     }
   }
 };
@@ -201,6 +205,11 @@ button::after { border: 0; }
 .save-button { box-sizing: border-box; width: 100%; min-height: 104rpx; margin: 18rpx 0 0; padding: 20rpx; background: var(--color-brand); color: #fff5dc; border: 2rpx solid #bd382e; box-shadow: 0 8rpx 20rpx rgba(153,49,35,.12); transition: background-color .12s; border-radius: 28rpx; font-size: var(--font-action); font-weight: 700; line-height: 1.5; }
 .save-button[disabled] { border-color: #e4cbbb; box-shadow: none; background: var(--color-disabled-background); color: var(--color-disabled-text); }
 .save-pressed { background: var(--color-brand-pressed); }
+.saving-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(57,42,36,.18); }
+.saving-panel { box-sizing: border-box; min-width: 280rpx; max-width: calc(100% - 80rpx); padding: 40rpx; display: flex; flex-direction: column; align-items: center; gap: 28rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 12rpx 40rpx rgba(57,42,36,.14); }
+.saving-spinner { box-sizing: border-box; width: 64rpx; height: 64rpx; border: 6rpx solid #eac8b8; border-top-color: var(--color-brand); border-right-color: #d87560; border-radius: 50%; animation: query-spin .95s linear infinite; }
+.saving-title { color: var(--color-text); font-size: var(--font-field); font-weight: 600; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .saving-spinner { animation: none; } }
 @media screen and (max-width: 360px) {
   .record-page { padding-left: 28rpx; padding-right: 28rpx; }
   .date-inline { column-gap: 10rpx; }

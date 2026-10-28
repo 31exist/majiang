@@ -1,8 +1,12 @@
 <script>
 	import { CLOUD_ENV } from './utils/cloud-config.js';
 	import { markAppHidden, consumeReturnHome } from './utils/app-session.js';
+	function clearCalendarTarget() {
+		try { uni.removeStorageSync('calendar_target_month'); }
+		catch (error) { console.warn('[app] 清理月份跳转失败:', error); }
+	}
 	export default {
-		onHide() { markAppHidden(); },
+		onHide() { markAppHidden(); clearCalendarTarget(); },
 		onShow() {
 			if (!consumeReturnHome()) return;
 			const pages = getCurrentPages();
@@ -10,6 +14,7 @@
 			uni.switchTab({ url: '/pages/index/index', fail: error => console.warn('[app] 返回首页失败:', error) });
 		},
 		onLaunch: function() {
+			clearCalendarTarget();
 			// #ifdef MP-WEIXIN
 			try {
 				if (typeof wx !== 'undefined' && wx.cloud) {

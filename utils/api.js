@@ -86,7 +86,7 @@ export async function apiAddRecord(date, amount, isWin) {
 }
 
 export async function apiGetStats(startDate = '') {
-  // Capture before identity/bootstrap so a red-tile tap also fences this wait.
+  // Capture before identity/bootstrap so a pull-to-refresh reset fences this wait.
   const period = statsPeriod();
   const prefix = `${period.year}-${String(period.month).padStart(2, '0')}`;
   const keys = { total: startDate ? `total:${startDate}` : 'total', month: `month:${prefix}`, year: `year:${period.year}` };

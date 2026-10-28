@@ -64,7 +64,7 @@
       },
       {
         "pagePath": "pages/calendar/calendar",
-        "text": "赢钱日历",
+        "text": "输赢日历",
         "iconPath": "static/home/calendar.png",
         "selectedIconPath": "static/home/calendar-active.png"
       }
