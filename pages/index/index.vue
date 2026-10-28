@@ -26,8 +26,7 @@
     <view class="section-heading">
       <text>我的战绩</text>
       <view class="stats-status" aria-live="polite">
-        <view v-if="loading" class="stats-pending"><view class="stats-query-spinner" aria-hidden="true"></view><text>正在查询</text></view>
-        <button v-else-if="error" class="stats-retry" aria-label="查询失败，点击重试" hover-class="retry-pressed" @tap.stop="refresh">查询失败，重试</button>
+        <button v-if="error" class="stats-retry" aria-label="查询失败，点击重试" hover-class="retry-pressed" @tap.stop="refresh">查询失败，重试</button>
       </view>
     </view>
     <view v-if="blessingVisible" class="blessing-banner" role="status" @tap="hideBlessing">
@@ -43,8 +42,9 @@
       </view>
       <view class="stats-top">
         <view class="total-copy">
-          <view class="amount-line total-line" role="button" :aria-label="statsHidden.total ? '显示累计输赢' : '隐藏累计输赢'" @tap="toggleStatsVisibility('total')" :class="[numberSize('total'), { 'zero-line': hasStats && stats.total === 0 && !statsHidden.total }]">
-            <view v-if="statsHidden.total" class="privacy-mask" aria-label="累计金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount total-amount" :class="amountClass(stats.total)">{{ hasStats ? formattedStats.total.whole : '0' }}<text v-if="hasStats && formattedStats.total.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.total.fraction }}{{ formattedStats.total.suffix }}</text></text>
+          <view class="amount-line total-line" :aria-busy="loading" role="button" :aria-label="statsHidden.total ? '显示累计输赢' : '隐藏累计输赢'" @tap="toggleStatsVisibility('total')" :class="[numberSize('total'), { 'amount-pending': loading, 'zero-line': hasStats && stats.total === 0 && !statsHidden.total }]">
+            <view v-if="loading" class="amount-loading" role="status" aria-label="累计输赢正在查询"><view class="stats-query-spinner" aria-hidden="true"></view></view>
+            <view v-if="statsHidden.total" class="privacy-mask" aria-label="累计金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount total-amount" :class="amountClass(stats.total)">{{ hasStats ? formattedStats.total.whole : '--' }}<text v-if="hasStats && formattedStats.total.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.total.fraction }}{{ formattedStats.total.suffix }}</text></text>
             <text v-if="!statsHidden.total" class="amount-unit">元</text>
           </view>
         </view>
@@ -56,16 +56,18 @@
       <view class="stats-bottom">
         <view class="period-stat">
           <text class="stat-label">本月</text>
-          <view class="amount-line period-line" role="button" :aria-label="statsHidden.month ? '显示本月输赢' : '隐藏本月输赢'" @tap="toggleStatsVisibility('month')" :class="[numberSize('month'), { 'zero-line': hasStats && stats.month === 0 && !statsHidden.month }]">
-            <view v-if="statsHidden.month" class="privacy-mask privacy-mask-small" aria-label="本月金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount period-amount" :class="amountClass(stats.month)">{{ hasStats ? formattedStats.month.whole : '0' }}<text v-if="hasStats && formattedStats.month.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.month.fraction }}{{ formattedStats.month.suffix }}</text></text>
+          <view class="amount-line period-line" :aria-busy="loading" role="button" :aria-label="statsHidden.month ? '显示本月输赢' : '隐藏本月输赢'" @tap="toggleStatsVisibility('month')" :class="[numberSize('month'), { 'amount-pending': loading, 'zero-line': hasStats && stats.month === 0 && !statsHidden.month }]">
+            <view v-if="loading" class="amount-loading" role="status" aria-label="本月输赢正在查询"><view class="stats-query-spinner" aria-hidden="true"></view></view>
+            <view v-if="statsHidden.month" class="privacy-mask privacy-mask-small" aria-label="本月金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount period-amount" :class="amountClass(stats.month)">{{ hasStats ? formattedStats.month.whole : '--' }}<text v-if="hasStats && formattedStats.month.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.month.fraction }}{{ formattedStats.month.suffix }}</text></text>
             <text v-if="!statsHidden.month" class="period-unit">元</text>
           </view>
         </view>
         <view class="period-separator"></view>
         <view class="period-stat second-stat">
           <text class="stat-label">今年</text>
-          <view class="amount-line period-line" role="button" :aria-label="statsHidden.year ? '显示今年输赢' : '隐藏今年输赢'" @tap="toggleStatsVisibility('year')" :class="[numberSize('year'), { 'zero-line': hasStats && stats.year === 0 && !statsHidden.year }]">
-            <view v-if="statsHidden.year" class="privacy-mask privacy-mask-small" aria-label="今年金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount period-amount" :class="amountClass(stats.year)">{{ hasStats ? formattedStats.year.whole : '0' }}<text v-if="hasStats && formattedStats.year.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.year.fraction }}{{ formattedStats.year.suffix }}</text></text>
+          <view class="amount-line period-line" :aria-busy="loading" role="button" :aria-label="statsHidden.year ? '显示今年输赢' : '隐藏今年输赢'" @tap="toggleStatsVisibility('year')" :class="[numberSize('year'), { 'amount-pending': loading, 'zero-line': hasStats && stats.year === 0 && !statsHidden.year }]">
+            <view v-if="loading" class="amount-loading" role="status" aria-label="今年输赢正在查询"><view class="stats-query-spinner" aria-hidden="true"></view></view>
+            <view v-if="statsHidden.year" class="privacy-mask privacy-mask-small" aria-label="今年金额已隐藏"><image v-for="n in 3" :key="n" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" /></view><text v-else class="amount period-amount" :class="amountClass(stats.year)">{{ hasStats ? formattedStats.year.whole : '--' }}<text v-if="hasStats && formattedStats.year.fraction" class="decimal-dot">.</text><text v-if="hasStats">{{ formattedStats.year.fraction }}{{ formattedStats.year.suffix }}</text></text>
             <text v-if="!statsHidden.year" class="period-unit">元</text>
           </view>
         </view>
@@ -164,10 +166,6 @@ export default {
     },
     stopRedHint() { clearTimeout(this.redTapTimer); this.redTapFeedback = false; clearTimeout(this.redHintTimer); clearTimeout(this.redHintEndTimer); this.redHintActive = false; },
     tapRedTile() {
-      if (!isNewUserPreview()) invalidateAccountCache();
-      this.statsRequestId++;
-      this.loading = false; this.error = false;
-      uni.stopPullDownRefresh();
       if (this.blessingVisible || this.rangeSettingsOpen) return;
       this.redTapFeedback = true;
       clearTimeout(this.redTapTimer);
@@ -306,7 +304,7 @@ export default {
 .stats-top { display: flex; justify-content: space-between; align-items: center; min-height: 178rpx; }
 .total-copy { flex: 1; min-width: 0; position: relative; z-index: 1; }
 .stat-label { display: block; font-size: var(--font-body); color: var(--color-text-secondary); line-height: 1.5; }
-.amount-line { display: flex; flex-wrap: wrap; align-items: baseline; white-space: normal; min-width: 0; }
+.amount-line { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; white-space: normal; min-width: 0; }
 .total-line { margin-top: 14rpx; font-size: 100rpx; min-height: 1.2em; }
 .amount { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.2; letter-spacing: -1.5rpx; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }
 .total-amount { font-size: 100rpx; }
@@ -333,9 +331,12 @@ export default {
 .period-long .period-amount { font-size: 40rpx; }
 .period-extra-long .period-amount { font-size: var(--font-body); }
 .stats-status { display: flex; align-items: center; justify-content: flex-end; margin-left: auto; min-width: 8em; height: calc(1.5em + 14rpx); min-height: 44px; font-size: var(--font-caption); font-weight: 400; color: var(--color-text-meta); }
-.stats-pending { display: flex; align-items: center; gap: 10rpx; white-space: nowrap; }
+.amount-loading { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; }
+.amount-loading .stats-query-spinner { width: 44rpx; height: 44rpx; border-width: 4rpx; }
+.amount-pending > .amount, .amount-pending > .privacy-mask, .amount-pending > .amount-unit, .amount-pending > .period-unit { visibility: hidden; }
 .stats-query-spinner { box-sizing: border-box; flex-shrink: 0; width: 26rpx; height: 26rpx; border: 3rpx solid #eac8b8; border-top-color: var(--color-brand); border-radius: 50%; animation: stats-spin .95s linear infinite; }
 @keyframes stats-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .stats-query-spinner { animation: none; } }
 .stats-retry { box-sizing: border-box; min-height: 44px; margin: 0; padding: 6rpx 12rpx; display: flex; align-items: center; border: 1rpx solid #eed6c5; border-radius: 14rpx; font-size: var(--font-caption); font-weight: 400; line-height: 1.5; white-space: nowrap; color: #ae3028; background: #fff0e6; }
 .retry-pressed { background: #f3d8c7; }
 @media screen and (max-width: 350px) {

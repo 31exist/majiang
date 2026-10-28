@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const theme = read('styles/theme.css');
 const tokens = Object.fromEntries([...theme.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
-const pages = ['pages/index/index.vue', 'pages/calendar/calendar.vue', 'pages/record/record.vue'];
+const pages = ['pages/index/index.vue', 'pages/calendar/calendar.vue', 'pages/record/record.vue', 'pages/calendar-overview/calendar-overview.vue'];
 function luminance(hex) {
   const values = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return values.reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
@@ -17,6 +17,20 @@ for (const name of ['color-text', 'color-text-secondary', 'color-text-meta', 'co
   for (const bg of ['color-background', 'color-surface']) pairs.push([tokens[name], tokens[bg], name]);
 }
 pairs.push([tokens['color-win'], '#fff1ed', 'win selection'], [tokens['color-loss'], '#eef5eb', 'loss selection'], ['#fff0dc', tokens['color-brand'], 'button caption'], ['#fff5dc', tokens['color-brand'], 'button text'], [tokens['color-text-meta'], '#fff0e6', 'metadata on warm surface']);
+pairs.push([tokens['calendar-action-text'], tokens['calendar-action-background'], 'calendar action'], [tokens['calendar-action-text'], tokens['calendar-action-pressed'], 'calendar action pressed']);
+// Read the actual mini-calendar fills so a later style change cannot bypass contrast checks.
+const overviewSource = read(pages[3]);
+const dayColor = overviewSource.match(/\.cell-day\s*\{[^}]*color:\s*(#[\da-f]{6})/i)?.[1];
+assert.ok(dayColor, 'missing mini-calendar day text color');
+for (const [name, state] of [['has-win', 'pos'], ['has-loss', 'neg'], ['has-zero', 'zero']]) {
+  const rule = overviewSource.match(new RegExp('\\.' + name + '\\s*\\{([^}]+)\\}'));
+  const background = rule && rule[1].match(/background:\s*(#[\da-f]{6})/i);
+  assert.ok(background, `missing mini-calendar ${name} surface`);
+  const resultColor = overviewSource.match(new RegExp('\\.cell-result\\.' + state + '\\s*\\{[^}]*color:\\s*(#[\\da-f]{6})', 'i'))?.[1];
+  assert.ok(resultColor, `missing mini-calendar ${name} result color`);
+  pairs.push([resultColor, background[1], `mini-calendar ${name} result`], [dayColor, background[1], `mini-calendar ${name} date`]);
+}
+pairs.push([dayColor, tokens['color-surface'], 'mini-calendar unrecorded date']);
 for (const [fg, bg, label] of pairs) assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)} < 4.5`);
 assert.equal(tokens['font-caption'], '28rpx'); assert.equal(tokens['font-body'], '32rpx');
 for (const file of pages) {
@@ -88,4 +102,6 @@ inspect(root);
 for (const match of read('README.md').matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
   if (!/^(?:https?:|#)/.test(match[1])) assert.ok(fs.existsSync(path.join(root, match[1].split('#')[0])), `broken README link ${match[1]}`);
 }
-console.log(`PASS: ${pairs.length} text/background contrast pairs >= 4.5:1; all 3 pages share defined tokens, stable loading regions, 128rpx keypad; ${assets.length} assets all referenced; label glyphs covered; no empty source folders or broken README links.`);
+assert.match(read(pages[3]), /\.month-status\s*\{[^}]*position: absolute/);
+assert.match(read(pages[3]), /\.mini-heading\s*\{[^}]*min-height: 42px/);
+console.log(`PASS: ${pairs.length} text/background contrast pairs >= 4.5:1; all ${pages.length} pages share defined tokens, stable loading regions, 128rpx keypad; ${assets.length} assets all referenced; label glyphs covered; no empty source folders or broken README links.`);

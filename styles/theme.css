@@ -14,6 +14,11 @@ page {
   --color-pressed: #f1d5bf;
   --color-disabled-text: #8b7768;
   --color-disabled-background: #f2e8dd;
+  --calendar-action-text: #665047;
+  --calendar-action-background: #fffbf5;
+  --calendar-action-border: #eadfd4;
+  --calendar-action-pressed: #f5ece2;
+  --calendar-action-shadow: 0 1px 3px rgba(70, 48, 35, .035);
   --radius-card: 32rpx;
   --radius-control: 22rpx;
   --shadow-card: 0 6rpx 22rpx rgba(93, 60, 36, .04);
@@ -31,3 +36,27 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 button { font-family: inherit; }
+
+/* Shared secondary controls on the single-month and multi-month calendars. */
+.calendar-action {
+  box-sizing: border-box;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 12px;
+  border: 1rpx solid var(--calendar-action-border);
+  border-radius: 12px;
+  background: var(--calendar-action-background);
+  color: var(--calendar-action-text);
+  box-shadow: var(--calendar-action-shadow);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  transition: background-color .12s, box-shadow .12s;
+}
+.calendar-action::after { border: 0; }
+.calendar-action-pressed { background: var(--calendar-action-pressed); box-shadow: none; }
