@@ -212,7 +212,7 @@ export default {
     resultText(value) { return value > 0 ? '赢' : value < 0 ? '输' : '平'; },
     amountClass(value) { return value > 0 ? 'pos' : value < 0 ? 'neg' : 'zero'; },
     cellClass(cell) {
-      return [cell.isEmpty ? 'empty-cell' : '', cell.date > this.todayDate ? 'future-cell' : '', cell.date === this.todayDate ? 'is-today' : '', cell.record ? cell.record.signed > 0 ? 'has-win' : cell.record.signed < 0 ? 'has-loss' : 'has-zero' : ''];
+      return [cell.isEmpty ? 'empty-cell' : '', cell.date > this.todayDate ? 'future-cell' : '', cell.record ? cell.record.signed > 0 ? 'has-win' : cell.record.signed < 0 ? 'has-loss' : 'has-zero' : ''];
     }
   }
 };
@@ -242,8 +242,6 @@ button::after { border: 0; }
 .has-win { background: #fff8f6; }
 .has-loss { background: #f5f8f4; }
 .has-zero { background: #fcfaf6; }
-.is-today { box-shadow: inset 0 0 0 1px #b77a45; }
-.is-today .cell-day { font-weight: 500; }
 .pos { color: var(--color-win); }
 .neg { color: var(--color-loss); }
 .zero { color: var(--color-zero); }
