@@ -6,9 +6,11 @@
       <button class="nav-button" :disabled="!canGoNextMonth" aria-label="下个月" hover-class="button-pressed" @tap="changeMonth(1)">›</button>
     </view>
     <view class="calendar-tools">
-      <button class="calendar-action" hover-class="calendar-action-pressed" @tap="openOverview">查看多月</button>
-      <button class="calendar-action" hover-class="calendar-action-pressed" @tap="backToToday">回到今天</button>
-      <label class="lunar-control"><text>农历</text><switch :checked="showLunar" color="#c9362e" @change="toggleLunar" aria-label="显示农历" /></label>
+      <view class="calendar-actions">
+        <button class="calendar-action" hover-class="calendar-action-pressed" @tap="openOverview">查看多月</button>
+        <button class="calendar-action" hover-class="calendar-action-pressed" @tap="backToToday">回到今天</button>
+      </view>
+      <label class="lunar-control"><text>农历</text><view class="lunar-switch"><switch :checked="showLunar" color="#c9362e" @change="toggleLunar" aria-label="显示农历" /></view></label>
     </view>
     <view class="calendar-card" :aria-busy="loading">
       <view v-if="loading" class="calendar-loading-mask" aria-live="polite" @tap.stop="">
@@ -41,14 +43,14 @@
 </template>
 
 <script>
-import { getMonthMap, buildMonthGrid, today } from '@/utils/storage.js';
-import { invalidateAccountCache, isCacheInvalidated } from '@/utils/api.js';
+import { getShareAppMessage } from '@/utils/share.js';
+import { getMonthMap, buildMonthGrid, today, invalidateRecordSnapshot } from '@/utils/storage.js';
 import { MIN_RECORD_DATE } from '@/utils/date-picker.js';
 import { formatMoney } from '@/utils/money.js';
 export default {
   data() {
     const [year, month] = today().split('-').map(Number);
-    return { year, month, todayDate: today(), weekNames: ['一','二','三','四','五','六','日'], dateMap: {}, showLunar: true, loading: false, error: false, hasData: false, requestId: 0 };
+    return { year, month, todayDate: today(), weekNames: ['一','二','三','四','五','六','日'], dateMap: {}, loadedMonthKey: '', showLunar: true, loading: false, error: false, hasData: false, requestId: 0 };
   },
   computed: {
     canGoPreviousMonth() { return `${this.year}-${String(this.month).padStart(2, '0')}` > MIN_RECORD_DATE.slice(0, 7); },
@@ -59,6 +61,8 @@ export default {
     },
     monthTotal() { return Object.values(this.dateMap).reduce((sum, item) => sum + item.signed, 0); }
   },
+  onShareAppMessage() { return getShareAppMessage(); },
+  onLoad() { this.snapshotUpdatedHandler = () => this.refresh(); if (typeof uni.$on === 'function') uni.$on('record-snapshot-updated', this.snapshotUpdatedHandler); },
   onShow() {
     this.todayDate = today();
     // Normal returns start at this month; an explicit month selection is one-shot.
@@ -67,7 +71,6 @@ export default {
     if (target) {
       const [year, month] = String(target).split('-').map(Number);
       if (Number.isInteger(year) && Number.isInteger(month) && year >= Number(MIN_RECORD_DATE.slice(0, 4)) && month >= 1 && month <= 12 && `${year}-${String(month).padStart(2, '0')}` <= this.todayDate.slice(0, 7)) {
-        if (this.year !== year || this.month !== month) { this.dateMap = {}; this.hasData = false; }
         this.year = year; this.month = month;
       }
       uni.removeStorageSync('calendar_target_month');
@@ -75,30 +78,33 @@ export default {
     if (`${this.year}-${String(this.month).padStart(2, '0')}` < MIN_RECORD_DATE.slice(0, 7) || `${this.year}-${String(this.month).padStart(2, '0')}` > this.todayDate.slice(0, 7)) {
       [this.year, this.month] = this.todayDate.split('-').map(Number);
     }
-    // Grid stays available while cached or cloud amounts are resolved.
-    this.dateMap = {};
-    this.hasData = false;
+    const monthKey = `${this.year}-${String(this.month).padStart(2, '0')}`;
+    if (this.loadedMonthKey !== monthKey) { this.dateMap = {}; this.hasData = false; }
+    const savedRecord = uni.getStorageSync('calendar_saved_record');
+    if (savedRecord && savedRecord.date?.startsWith(monthKey + '-') && this.loadedMonthKey === monthKey && this.hasData && Number.isSafeInteger(savedRecord.amount) && typeof savedRecord.isWin === 'boolean') {
+      this.dateMap = { ...this.dateMap, [savedRecord.date]: { ...savedRecord, signed: savedRecord.isWin ? savedRecord.amount : -savedRecord.amount } };
+    }
+    if (savedRecord) uni.removeStorageSync('calendar_saved_record');
     const saved = uni.getStorageSync('calendar_showLunar');
     this.showLunar = typeof saved === 'boolean' ? saved : true;
     this.refresh();
   },
-  onPullDownRefresh() { invalidateAccountCache(); this.refresh(); },
-  onUnload() { this.requestId++; },
+  onPullDownRefresh() { invalidateRecordSnapshot(); this.refresh(); },
+  onUnload() { if (typeof uni.$off === 'function') uni.$off('record-snapshot-updated', this.snapshotUpdatedHandler); this.requestId++; },
   methods: {
     openOverview() { uni.navigateTo({ url: '/pages/calendar-overview/calendar-overview' }); },
     async refresh() {
       const request = ++this.requestId;
       const year = this.year, month = this.month;
-      this.loading = true; this.error = false;
+      this.loading = !this.hasData; this.error = false;
       try {
         const result = await getMonthMap(year, month);
         if (request !== this.requestId) return;
-        this.dateMap = result; this.hasData = true;
+        this.dateMap = result; this.loadedMonthKey = `${year}-${String(month).padStart(2, '0')}`; this.hasData = true;
       } catch (e) {
         if (request !== this.requestId) return;
-        if (isCacheInvalidated(e)) return;
-        console.warn('[calendar] getMonthList failed:', e);
-        this.dateMap = {}; this.hasData = false;
+        console.warn('[calendar] snapshot calculation failed:', e);
+        if (!this.hasData) { this.dateMap = {}; this.loadedMonthKey = ''; }
         this.error = true;
       } finally {
         if (request === this.requestId) { this.loading = false; uni.stopPullDownRefresh(); }
@@ -107,7 +113,7 @@ export default {
     selectMonth(year, month) {
       this.todayDate = today();
       if (!Number.isInteger(year) || !Number.isInteger(month) || year < Number(MIN_RECORD_DATE.slice(0, 4)) || month < 1 || month > 12 || `${year}-${String(month).padStart(2, '0')}` > this.todayDate.slice(0, 7)) return;
-      if (this.year !== year || this.month !== month) { this.dateMap = {}; this.hasData = false; }
+      if (this.year !== year || this.month !== month) { this.dateMap = {}; this.loadedMonthKey = ''; this.hasData = false; }
       this.year = year; this.month = month; this.refresh();
     },
     changeMonth(offset) {
@@ -143,9 +149,16 @@ button::after { border: 0; }
 .nav-button[disabled] { opacity: .35; background: var(--color-surface); }
 .month-title { font-size: var(--font-month-title); font-weight: 700; letter-spacing: -1rpx; }
 .button-pressed { opacity: .7; }
-.calendar-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; margin: 26rpx 8rpx; }
-.lunar-control { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--calendar-action-text); }
-.lunar-control switch { margin-left: 16rpx; transform: scale(.85); transform-origin: right center; }
+.calendar-tools { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10rpx 8rpx 16rpx; }
+.calendar-actions { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; }
+.calendar-actions .calendar-action { flex: 1; width: auto; min-width: 0; padding: 0 6px; }
+.lunar-control { min-height: 44px; display: flex; flex-shrink: 0; align-items: center; margin-left: 0; white-space: nowrap; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--calendar-action-text); }
+.lunar-switch { display: flex; align-items: center; width: 52px; height: 44px; margin-left: 6px; }
+.lunar-switch switch { flex-shrink: 0; transform: scale(.85); transform-origin: left center; }
+@media (max-width: 350px) {
+  .calendar-tools, .calendar-actions { gap: 6px; }
+  .calendar-actions .calendar-action { padding: 0 3px; }
+}
 .calendar-card { position: relative; overflow: hidden; padding: 24rpx 14rpx 16rpx; border-radius: var(--radius-card); background: var(--color-surface); border: 2rpx solid var(--color-border); box-shadow: var(--shadow-card); }
 .week-row { display: flex; margin-bottom: 12rpx; }
 .week-cell { width: 14.285714%; text-align: center; font-size: var(--font-body); color: var(--color-text-secondary); line-height: 56rpx; }
@@ -169,7 +182,7 @@ button::after { border: 0; }
 .pos { color: var(--color-win); }
 .neg { color: var(--color-loss); }
 .neutral { color: var(--color-text-secondary); }
-.month-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #fff1df; border: 2rpx solid #efddc7; border-radius: 28rpx; padding: 24rpx 28rpx; margin-top: 24rpx; gap: 12rpx; }
+.month-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #fff1df; border: 2rpx solid #efddc7; border-radius: 28rpx; padding: 24rpx 28rpx; margin-top: 16rpx; gap: 12rpx; }
 .summary-label { font-size: var(--font-body); color: #84634a; flex-shrink: 0; }
 .summary-value { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; max-width: 100%; min-width: 0; margin-left: auto; }
 .summary-amount { font-size: 56rpx; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; letter-spacing: -1rpx; max-width: 100%; overflow-wrap: anywhere; }

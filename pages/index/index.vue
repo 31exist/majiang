@@ -104,10 +104,10 @@
 </template>
 
 <script>
-import { getStats, today, formatDateCN } from '@/utils/storage.js';
+import { getShareAppMessage } from '@/utils/share.js';
+import { getSnapshotStats, today, formatDateCN, invalidateRecordSnapshot } from '@/utils/storage.js';
 import { solarStrToLunar } from '@/utils/lunar.js';
 import { formatMoney } from '@/utils/money.js';
-import { invalidateAccountCache, isCacheInvalidated } from '@/utils/api.js';
 import { isNewUserPreview } from '@/utils/dev-preview.js';
 import { MIN_RECORD_DATE } from '@/utils/date-picker.js';
 import { STATS_RANGE_TAGS, rangeTagName, isValidRangeDate, formatRangeDate, readStatsRange, saveStatsRange } from '@/utils/stats-range.js';
@@ -136,6 +136,8 @@ export default {
     todayCN() { return formatDateCN(this.todayDate); },
     todayLunar() { return solarStrToLunar(this.todayDate); }
   },
+  onShareAppMessage() { return getShareAppMessage(); },
+  onLoad() { this.snapshotUpdatedHandler = () => this.refresh(); if (typeof uni.$on === 'function') uni.$on('record-snapshot-updated', this.snapshotUpdatedHandler); },
   onShow() {
     this.homeVisible = true; this.redHintNextAt = 0; this.scheduleRedHint(true);
     const saved = isNewUserPreview() ? { startDate: '', tagId: 'none' } : readStatsRange(today());
@@ -143,8 +145,8 @@ export default {
     this.refresh();
   },
   onHide() { this.homeVisible = false; this.stopRedHint(); this.hideBlessing(); },
-  onUnload() { this.statsRequestId++; this.homeVisible = false; this.stopRedHint(); this.hideBlessing(); },
-  onPullDownRefresh() { if (!isNewUserPreview()) invalidateAccountCache(); this.refresh(); },
+  onUnload() { if (typeof uni.$off === 'function') uni.$off('record-snapshot-updated', this.snapshotUpdatedHandler); this.statsRequestId++; this.homeVisible = false; this.stopRedHint(); this.hideBlessing(); },
+  onPullDownRefresh() { if (!isNewUserPreview()) invalidateRecordSnapshot(); this.refresh(); },
   methods: {
     toggleStatsVisibility(key) {
       if (['total', 'month', 'year'].includes(key)) this.statsHidden[key] = !this.statsHidden[key];
@@ -240,18 +242,18 @@ export default {
         uni.stopPullDownRefresh();
         return;
       }
-      this.loading = true;
+      // Keep already displayed totals stable; only the first unknown snapshot spins.
+      this.loading = !this.hasStats;
       this.error = false;
       try {
-        // Existing WeChat cloud function getStats returns the signed totals.
-        const stats = await getStats(this.statsStartDate);
+        // All totals are calculated from the one local full snapshot.
+        const stats = await getSnapshotStats(this.statsStartDate);
         if (request !== this.statsRequestId) return;
         this.stats = stats;
         this.hasStats = true;
       } catch (err) {
         if (request !== this.statsRequestId) return;
-        if (isCacheInvalidated(err)) return;
-        console.warn('[home] getStats failed:', err);
+        console.warn('[home] snapshot calculation failed:', err);
         this.error = true;
       } finally {
         if (request === this.statsRequestId) { this.loading = false; uni.stopPullDownRefresh(); }

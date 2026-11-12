@@ -31,8 +31,8 @@
 </template>
 
 <script>
-import { getMonthMap, today } from '@/utils/storage.js';
-import { invalidateAccountCache, isCacheInvalidated } from '@/utils/api.js';
+import { getShareAppMessage } from '@/utils/share.js';
+import { getMonthMap, today, invalidateRecordSnapshot } from '@/utils/storage.js';
 import { overviewMonths, overviewGrid, overviewPageSize } from '@/utils/calendar-overview.js';
 
 function monthAmountText(value) { return value > 0 ? '+' + value : String(value); }
@@ -83,13 +83,15 @@ export default {
       });
     }
   },
+  onShareAppMessage() { return getShareAppMessage(); },
+  onLoad() { this.snapshotUpdatedHandler = () => this.refresh(); if (typeof uni.$on === 'function') uni.$on('record-snapshot-updated', this.snapshotUpdatedHandler); },
   onShow() { this.active = true; if (this.layoutReady) this.refresh(); },
   onReady() { this.prepareLayout(); },
   onHide() { this.active = false; this.requestId++; this.loadingBatch = false; this.pendingMore = false; this.canLoadMore = false; },
-  onUnload() { this.unloaded = true; this.active = false; this.requestId++; },
+  onUnload() { if (typeof uni.$off === 'function') uni.$off('record-snapshot-updated', this.snapshotUpdatedHandler); this.unloaded = true; this.active = false; this.requestId++; },
   onPageScroll({ scrollTop }) { if (scrollTop > this.scrollTop) this.canLoadMore = true; this.scrollTop = scrollTop; },
   onReachBottom() { return this.requestNextPage(); },
-  onPullDownRefresh() { invalidateAccountCache(); if (this.layoutReady) this.refresh(); else uni.stopPullDownRefresh(); },
+  onPullDownRefresh() { invalidateRecordSnapshot(); if (this.layoutReady) this.refresh(); else uni.stopPullDownRefresh(); },
   methods: {
     allowPagination() { if (this.active && this.layoutReady) this.canLoadMore = true; },
     beginScroll(event) { this.touchStartY = event.touches?.[0]?.clientY ?? null; },
@@ -173,7 +175,7 @@ export default {
       } catch (error) {
         if (!this.isCurrent(request)) return;
         entry.status = 'error';
-        if (!isCacheInvalidated(error)) console.warn('[calendar-overview] getMonthList failed:', error);
+        console.warn('[calendar-overview] snapshot calculation failed:', error);
       }
     },
     async loadMore() {

@@ -16,8 +16,7 @@
         <!-- 用最大单日金额预留高度，查询与真实金额均不改变下方键盘位置。 -->
         <view class="amount-reserve" aria-hidden="true"><text class="amount-value amount-small">+99999</text><text class="amount-unit">元</text></view>
         <view v-if="!loading && !loadError" class="amount-content"><text class="amount-value" :class="[amountClass, amount.length > 4 ? 'amount-small' : '']">{{ signedPrefix }}{{ amount || '0' }}</text><text class="amount-unit">元</text></view>
-        <view v-if="loading" class="amount-status" aria-live="polite"><view class="query-icon"><view class="query-spinner"></view></view><text class="query-title">正在查询账目…</text></view>
-        <view v-else-if="loadError" class="amount-status" aria-live="polite"><text class="query-title">账目查询失败</text><button class="retry-button" @tap="loadFromCloud">重新查询</button></view>
+        <view v-if="!loading && loadError" class="amount-status" aria-live="polite"><text class="query-title">账目查询失败</text><button class="retry-button" @tap="loadFromCloud">重新查询</button></view>
       </view>
       <text class="entry-note">{{ isEdit ? '这一天已有记录，保存后会替换原金额' : '每天记一笔，金额按整元填写' }}</text>
     </view>
@@ -25,13 +24,14 @@
       <view v-for="key in keys" :key="key" class="key-hit-area" @tap="pressKey(key)"><button class="number-key" :class="{ 'text-key': key === '清空' || key === '删除' }" :disabled="!canEdit" hover-class="key-pressed" :hover-start-time="0" :hover-stay-time="60">{{ key }}</button></view>
     </view>
     <button class="save-button" :disabled="!canEdit || amount === ''" hover-class="save-pressed" @tap="save">{{ saved ? '已保存' : saving ? '正在保存' : '保存这笔账' }}</button>
-    <view v-if="writePending && pageVisible" class="saving-mask" role="status" aria-label="正在保存账目" aria-live="polite" @tap.stop @touchmove.stop.prevent>
-      <view class="saving-panel"><view class="saving-spinner" aria-hidden="true"></view><text class="saving-title">正在保存…</text></view>
+    <view v-if="(loading || writePending) && pageVisible" class="saving-mask" role="status" :aria-label="writePending ? '正在保存账目' : '正在查询账目'" aria-live="polite" @tap.stop @touchmove.stop.prevent>
+      <view class="saving-panel"><view class="saving-spinner" aria-hidden="true"></view><text class="saving-title">{{ writePending ? '正在保存…' : '正在查询账目…' }}</text></view>
     </view>
   </view>
 </template>
 
 <script>
+import { getShareAppMessage } from '@/utils/share.js';
 import { addRecord, getRecord, today, formatDateCN } from '@/utils/storage.js';
 import { solarStrToLunar } from '@/utils/lunar.js';
 import { currentNavigationVersion } from '@/utils/app-session.js';
@@ -61,6 +61,7 @@ export default {
     this.resetDatePicker();
     this.loadFromCloud();
   },
+  onShareAppMessage() { return getShareAppMessage(); },
   onShow() { this.pageVisible = true; this.todayDate = today(); this.resetDatePicker(); },
   onHide() { this.pageVisible = false; },
   onUnload() { this.pageVisible = false; this.disposed = true; this.requestId++; },
@@ -150,7 +151,10 @@ export default {
         await addRecord(date, amount, isWin);
         this.saved = true;
         if (!this.pageVisible || this.disposed || navigation !== currentNavigationVersion()) return;
-        try { uni.setStorageSync('calendar_target_month', date); } catch (_) { /* save already succeeded */ }
+        try {
+          uni.setStorageSync('calendar_target_month', date);
+          uni.setStorageSync('calendar_saved_record', { date, amount, isWin });
+        } catch (_) { /* save already succeeded */ }
         uni.showToast({ title: '记好了', icon: 'success' });
         // Return to the calendar with the saved month selected; duplicate saves stay disabled.
         uni.switchTab({ url: '/pages/calendar/calendar', fail: () => { this.saved = false; uni.showToast({ title: '已保存，请返回日历查看', icon: 'none' }); } });

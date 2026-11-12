@@ -1,22 +1,106 @@
-// In-memory SDK double: executes the actual cloud function source, no network/database access.
-const fs=require('fs'),vm=require('vm');
-const root=require('node:path').resolve(__dirname, '../..');
-const nativeDate=Date;
-function runtime(input,{clock='2026-10-23T03:00:00Z',denyRead=false,aggregateNetworkError=false,unsupported=false,owner='u1'}={}) {
- const rows=structuredClone(input),calls={get:0,aggregate:0,add:0,update:0};let sequence=rows.length;
- const clone=x=>structuredClone(x);
- const pred=(op,v)=>({test:x=>op==='gte'?x>=v:op==='gt'?x>v:op==='lt'?x<v:x===v,and(other){return{test:x=>this.test(x)&&other.test(x)}}});
- const expressions=new Proxy({}, {get:(_,op)=>arg=>({op,arg})});
- function evalExpr(e,row){if(typeof e==='string'&&e.startsWith('$'))return row[e.slice(1)];if(!e||typeof e!=='object')return e;if(Array.isArray(e))return e.map(x=>evalExpr(x,row));if(!e.op)return e;const args=()=>evalExpr(e.arg,row);switch(e.op){case'add':{const a=args();if(a.some(x=>x==null))return null;if(a.some(x=>typeof x!=='number'))throw Error('$add only supports numeric types');return a.reduce((s,x)=>s+x,0)}case'mod':{const a=args();return a.some(x=>x==null)?null:a[0]%a[1]}case'multiply':return args().reduce((a,b)=>a*b,1);case'lte':{const a=args();return a[0]<=a[1]}case'or':return args().some(Boolean);case'gte':{const a=args();return a[0]>=a[1]}case'lt':{const a=args();return a[0]<a[1]}case'eq':{const a=args();return a[0]===a[1]}case'and':return args().every(Boolean);case'cond':return evalExpr(e.arg.if,row)?evalExpr(e.arg.then,row):evalExpr(e.arg.else,row);default:throw Error('unknown expression '+e.op)}}
- const matches=(r,f)=>Object.entries(f).every(([k,v])=>v&&typeof v.test==='function'?v.test(r[k]):r[k]===v);
- function query(filter={}){let fields=null,sort=null,limit=100;return {field(v){fields=v;return this},orderBy(k,d){sort=[k,d];return this},limit(n){limit=n;return this},async get(){calls.get++;if(denyRead)throw Error('network unavailable');let result=rows.filter(x=>matches(x,filter));if(sort)result.sort((a,b)=>String(a[sort[0]]).localeCompare(String(b[sort[0]]))*(sort[1]==='desc'?-1:1));result=result.slice(0,limit).map(clone);if(fields)result=result.map(x=>{const y={};for(const[k,v]of Object.entries(fields))if(v&&Object.hasOwn(x,k))y[k]=x[k];return y});return{data:result}}};}
- const collection={where:f=>query(f),doc:id=>({async update({data}){calls.update++;const r=rows.find(x=>x._id===id);if(!r)throw Error('missing');Object.assign(r,clone(data));return{stats:{updated:1}}}}),async add({data}){calls.add++;if(rows.some(x=>x._openid===data._openid&&x.date===data.date))throw Error('E11000 duplicate key');const row={...clone(data),_id:'n'+String(++sequence).padStart(5,'0')};rows.push(row);return{_id:row._id}},aggregate(){const stages=[];const agg={match(v){stages.push(['match',v]);return this},project(v){stages.push(['project',v]);return this},group(v){stages.push(['group',v]);return this},async end(){calls.aggregate++;if(unsupported)throw Error('unsupported operator');if(aggregateNetworkError)throw Error('network unavailable');let result=clone(rows);for(const[k,v]of stages){if(k==='match')result=result.filter(r=>matches(r,v));else if(k==='project')result=result.map(row=>Object.fromEntries(Object.entries(v).map(([key,e])=>[key,e===1?row[key]:evalExpr(e,row)])));else {const groups=new Map();for(const row of result){const id=evalExpr(v._id,row);const dest=groups.get(id)||{_id:id};for(const[key,expr]of Object.entries(v)){if(key==='_id')continue;const value=evalExpr(expr.arg,row);if(expr.op==='sum')dest[key]=(dest[key]||0)+(typeof value==='number'?value:0);else if(expr.op==='max')dest[key]=Math.max(dest[key]??-Infinity,value);else throw Error('bad accumulator')}groups.set(id,dest)}result=[...groups.values()]}}return{list:result}}};return agg;}};
- const db={command:{aggregate:expressions,gte:v=>pred('gte',v),gt:v=>pred('gt',v),lt:v=>pred('lt',v)},collection:()=>collection};
- const cloud={init(){},getWXContext:()=>({OPENID:owner}),database:()=>db};
- class Clock extends nativeDate{constructor(...a){super(...(a.length?a:[typeof clock === 'function' ? clock() : clock]));}static now(){return new nativeDate(typeof clock === 'function' ? clock() : clock).getTime()}}
- function load(name){const c={exports:{},require:()=>cloud,Date:Clock,console:{warn(){}}};vm.runInNewContext(fs.readFileSync(root+`/cloudfunctions/${name}/index.js`,'utf8'),c);return c.exports.main}
- return{rows,calls,load};
-}
-const row=(date,signed,id='r1',user='u1')=>({_id:id,_openid:user,date,amount:Math.abs(signed),isWin:signed>=0,createdAt:10,updatedAt:10});
+// In-memory SDK double: executes the actual recordApi source without network/database access.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+const nativeDate = Date;
 
+function runtime(input, { clock = '2026-10-23T03:00:00Z', owner = 'u1', failUserUpdate = false } = {}) {
+  const rows = structuredClone(input), users = [], calls = { get: 0, add: 0, update: 0, transaction: 0 };
+  let sequence = rows.length;
+  const clone = value => structuredClone(value);
+  const matches = (row, filter) => Object.entries(filter).every(([key, value]) => value?.__gt !== undefined ? row[key] > value.__gt : row[key] === value);
+
+  function query(source, filter = {}) {
+    let fields = null, sort = null, limit = 100;
+    return {
+      field(value) { fields = value; return this; },
+      orderBy(key, direction) { sort = [key, direction]; return this; },
+      limit(value) { limit = value; return this; },
+      async get() {
+        calls.get++;
+        let result = source.filter(item => matches(item, filter));
+        if (sort) result.sort((a, b) => String(a[sort[0]]).localeCompare(String(b[sort[0]])) * (sort[1] === 'desc' ? -1 : 1));
+        result = result.slice(0, limit).map(clone);
+        if (fields) result = result.map(item => Object.fromEntries(Object.entries(fields).filter(([, enabled]) => enabled).flatMap(([key]) => Object.hasOwn(item, key) ? [[key, item[key]]] : [])));
+        return { data: result };
+      }
+    };
+  }
+
+  const recordCollection = {
+    where: filter => query(rows, filter),
+    doc: id => ({ async update({ data }) {
+      calls.update++;
+      const record = rows.find(item => item._id === id);
+      if (!record) throw new Error('missing record');
+      Object.assign(record, clone(data));
+      return { stats: { updated: 1 } };
+    } }),
+    async add({ data }) {
+      calls.add++;
+      if (rows.some(item => item._openid === data._openid && item.date === data.date)) throw new Error('E11000 duplicate key');
+      const record = { ...clone(data), _id: `n${String(++sequence).padStart(5, '0')}` };
+      rows.push(record);
+      return { _id: record._id };
+    }
+  };
+  const userCollection = {
+    where: filter => ({
+      ...query(users, filter),
+      async update({ data }) {
+        calls.update++;
+        if (failUserUpdate) throw new Error('injected user version update failure');
+        const selected = users.filter(item => matches(item, filter));
+        selected.forEach(item => Object.assign(item, clone(data)));
+        return { stats: { updated: selected.length } };
+      }
+    }),
+    async add({ data }) {
+      calls.add++;
+      if (users.some(item => item._openid === data._openid)) throw new Error('E11000 duplicate key');
+      const user = { ...clone(data), _id: `u${String(users.length + 1).padStart(5, '0')}` };
+      users.push(user);
+      return { _id: user._id };
+    }
+  };
+  const db = { collection: name => name === 'users' ? userCollection : recordCollection, command: { gt: value => ({ __gt: value }) } };
+  db.runTransaction = async callback => {
+    calls.transaction++;
+    const rowsBefore = clone(rows), usersBefore = clone(users), sequenceBefore = sequence;
+    try { return { result: await callback(db), errMsg: 'runTransaction:ok' }; }
+    catch (error) {
+      rows.splice(0, rows.length, ...rowsBefore);
+      users.splice(0, users.length, ...usersBefore);
+      sequence = sequenceBefore;
+      throw error;
+    }
+  };
+
+  const cloud = { init() {}, getWXContext: () => ({ OPENID: owner }), database: () => db };
+  class Clock extends nativeDate {
+    constructor(...args) { super(...(args.length ? args : [typeof clock === 'function' ? clock() : clock])); }
+    static now() { return new nativeDate(typeof clock === 'function' ? clock() : clock).getTime(); }
+  }
+  function load(name) {
+    const cache = new Map();
+    function execute(file) {
+      if (cache.has(file)) return cache.get(file).exports;
+      const module = { exports: {} };
+      cache.set(file, module);
+      const context = { module, exports: module.exports, Date: Clock, console: { warn() {} }, require(specifier) {
+        if (specifier === 'wx-server-sdk') return cloud;
+        let target = path.resolve(path.dirname(file), specifier);
+        if (!path.extname(target)) target += '.js';
+        return execute(target);
+      } };
+      vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+      return module.exports;
+    }
+    return execute(path.join(root, 'cloudfunctions', name, 'index.js')).main;
+  }
+  return { rows, users, calls, load };
+}
+
+const row = (date, signed, id = 'r1', user = 'u1') => ({ _id: id, _openid: user, date, amount: Math.abs(signed), isWin: signed >= 0, createdAt: 10, updatedAt: 10 });
 module.exports = { runtime, row };

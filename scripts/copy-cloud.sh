@@ -1,12 +1,12 @@
 #!/bin/bash
-# 只同步当前四个业务云函数；目标目录是可重新生成的编译产物，不操作线上云函数。
+# 同步唯一的统一云函数入口；不操作线上云函数。
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$PROJECT_ROOT/cloudfunctions"
 BUILD_ROOT="$PROJECT_ROOT/unpackage/dist/dev/mp-weixin"
 DST="$BUILD_ROOT/cloudfunctions"
-FUNCTIONS=(addRecord getStats getMonthList getRecord)
+FUNCTIONS=(recordApi)
 
 if [ ! -d "$BUILD_ROOT" ]; then
     echo "请先在 HBuilderX 运行到微信小程序，生成开发编译目录。" >&2
@@ -35,5 +35,5 @@ printf '已同步 %s 个云函数到：%s\n' "${#FUNCTIONS[@]}" "$DST"
 for name in "${FUNCTIONS[@]}"; do
     printf '  %s\n' "$name"
 done
-printf '请在微信开发者工具上传部署以上四个函数（云端安装依赖）。\n'
+printf '新版前端只使用 recordApi。\n'
 printf '本脚本不创建空函数目录，也不删除任何线上云函数。\n'

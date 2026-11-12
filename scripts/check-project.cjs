@@ -7,10 +7,10 @@ if (args.length && !(args.length === 1 && ['--quick', '--help'].includes(args[0]
   process.exit(1);
 }
 if (args[0] === '--help') {
-  console.log('默认执行全部本地检查；--quick仅执行云函数、缓存及静态样式/资源检查，跳过30年日期穷举。不会连接线上数据库或执行UI自动化。');
+  console.log('默认执行全部本地检查；--quick仅执行云函数、完整快照及静态样式/资源检查，跳过30年日期穷举。不会连接线上数据库或执行UI自动化。');
   process.exit(0);
 }
-const checks = ['check-cloud.cjs', 'check-cache.cjs', 'check-theme.cjs'];
+const checks = ['check-cloud.cjs', 'check-record-api-contract.cjs', 'check-snapshot.cjs', 'check-stats-range.cjs', 'check-theme.cjs'];
 if (args[0] !== '--quick') checks.push('check-lunar.cjs');
 for (const file of checks) {
   console.log(`\n运行 ${file}`);

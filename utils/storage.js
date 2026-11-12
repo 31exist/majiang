@@ -1,7 +1,9 @@
 // utils/storage.js
-// 账目以云端为准；统计和月历使用72小时本地缓存，单日编辑实时查询。
+// 账目以云端为准；首页和日历从历史全量快照计算，单日编辑仍实时查询。
 import { solarStrToLunar } from './lunar.js';
-import { apiAddRecord, apiGetStats, apiGetMonthList, apiGetRecord } from './api.js';
+import { apiAddRecord, apiGetRecord } from './api.js';
+import { getRecordSnapshot, reloadRecordSnapshot, applySavedRecord, reconcileDayRecord, invalidateRecordSnapshot } from './record-snapshot.js';
+export { invalidateRecordSnapshot } from './record-snapshot.js';
 
 // ========== 云端接口（全部 async，失败直接抛） ==========
 
@@ -11,30 +13,39 @@ import { apiAddRecord, apiGetStats, apiGetMonthList, apiGetRecord } from './api.
 export async function addRecord(date, amount, isWin) {
 	amount = Number(amount);
 	if (!Number.isInteger(amount) || amount < 0 || amount > 99999 || typeof isWin !== 'boolean') throw new Error('记账金额或输赢选项无效');
-	return apiAddRecord(date, amount, isWin);
+	try {
+		const result = await apiAddRecord(date, amount, isWin);
+		if (!applySavedRecord(result.data, result.owner, result.recordSnapshotVersion)) {
+			try { await reloadRecordSnapshot(); } catch (error) { console.warn('[snapshot] save succeeded but full reload failed:', error); }
+		}
+		return result;
+	} catch (error) {
+		if (!error.definiteRejection) {
+			invalidateRecordSnapshot();
+			try { await reloadRecordSnapshot(); } catch (reloadError) { console.warn('[snapshot] uncertain save could not be reconciled:', reloadError); }
+		}
+		throw error;
+	}
 }
 
 /**
  * 统计：{ total, month, year }
  */
-export async function getStats(startDate = '') {
-	const res = await apiGetStats(startDate);
-	if (!res || !res.data || !['total', 'month', 'year'].every(key => Number.isSafeInteger(res.data[key]))) throw new Error('getStats 返回格式异常');
-	return {
-		total: res.data.total,
-		month: res.data.month,
-		year: res.data.year
-	};
+export async function getSnapshotStats(startDate = '') {
+	const { records } = await getRecordSnapshot();
+	const current = today(), yearPrefix = current.slice(0, 4), monthPrefix = current.slice(0, 7);
+	const sum = rows => rows.reduce((total, record) => total + (record.isWin ? record.amount : -record.amount), 0);
+	return { total: sum(records.filter(record => !startDate || record.date >= startDate)), month: sum(records.filter(record => record.date.startsWith(monthPrefix))), year: sum(records.filter(record => record.date.startsWith(yearPrefix))) };
 }
 
 /**
  * 日历当月列表 → dateMap { dateStr: record }
  */
 export async function getMonthMap(year, month) {
-	const res = await apiGetMonthList(year, month);
-	if (!res || !Array.isArray(res.data)) throw new Error('getMonthList 返回格式异常');
+	const { records } = await getRecordSnapshot();
+	const prefix = `${year}-${String(month).padStart(2, '0')}`;
 	const map = {};
-	res.data.forEach(r => {
+	records.filter(record => record.date.startsWith(prefix + '-')).forEach(r => {
 		if (map[r.date]) throw new Error('当月存在重复账目');
 		map[r.date] = normalizeRecord(r);
 	});
@@ -90,11 +101,13 @@ export function buildMonthGrid(year, month, dateMap) {
 export async function getRecord(date) {
   const res = await apiGetRecord(date);
   if (!res || !Object.prototype.hasOwnProperty.call(res, 'data')) throw new Error('getRecord 返回格式异常');
-  if (res.data === null) return null;
-  return normalizeRecord(res.data);
+  if (res.data === null) { reconcileDayRecord(date, null); return null; }
+  const record = normalizeRecord(res.data);
+  reconcileDayRecord(date, res.data);
+  return record;
 }
 
 function normalizeRecord(record) {
   if (!record || typeof record.date !== 'string' || !Number.isSafeInteger(record.amount) || record.amount < 0 || record.amount > 99999 || typeof record.isWin !== 'boolean') throw new Error('账目数据格式异常');
-  return { date: record.date, amount: record.amount, isWin: record.isWin, signed: record.isWin ? record.amount : -record.amount };
+  return { date: record.date, amount: record.amount, isWin: record.isWin, updatedAt: record.updatedAt, signed: record.isWin ? record.amount : -record.amount };
 }
