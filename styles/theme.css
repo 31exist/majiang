@@ -39,14 +39,14 @@ button { font-family: inherit; }
 /* Shared secondary controls on the single-month and multi-month calendars. */
 .calendar-action {
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1rpx solid var(--calendar-action-border);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--calendar-action-background);
   color: var(--calendar-action-text);
   box-shadow: none;

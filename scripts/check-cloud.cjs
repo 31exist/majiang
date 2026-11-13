@@ -3,7 +3,7 @@ const { runtime, row } = require('./tests/cloud-harness.cjs');
 
 (async () => {
   const data = Array.from({ length: 400 }, (_, i) => {
-    const date = new Date(Date.UTC(2025, 7, 1 + i)).toISOString().slice(0, 10);
+    const date = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
     return row(date, i % 2 ? i : -i, `r${String(i).padStart(5, '0')}`);
   });
   data.push(row('2026-10-23', -20, 'r00401'), row('2026-10-23', 500, 'other', 'u2'));
@@ -53,7 +53,10 @@ const { runtime, row } = require('./tests/cloud-harness.cjs');
     assert.equal((await emptyApi({ action: 'saveRecord', date: '2026-10-23', ...event })).success, false);
   }
   assert.equal((await emptyApi({ action: 'saveRecord', date: '2026-10-24', amount: 1, isWin: true })).success, false);
+  assert.equal((await emptyApi({ action: 'saveRecord', date: '2025-12-31', amount: 1, isWin: true })).success, false);
   assert.equal((await emptyApi({ action: 'saveRecord', date: '2026-02-30', amount: 1, isWin: true })).success, false);
+  assert.equal((await emptyApi({ action: 'getRecord', date: '2025-12-31' })).success, false);
+  assert.equal((await emptyApi({ action: 'getRecord', date: '2026-10-24' })).success, false);
   assert.equal((await emptyApi({ action: 'getStat' })).success, false);
   assert.equal((await emptyApi({ action: 'getMonthRecordList' })).success, false);
   assert.equal((await emptyApi({ action: 'unknown' })).success, false);

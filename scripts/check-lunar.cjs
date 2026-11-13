@@ -36,13 +36,15 @@ if (!process.argv.includes('--zone')) {
         assert.deepEqual([actual.year, actual.month, actual.day, actual.isLeap], [ly, lm, ld, leap], iso);
         assert.equal(actual.monthStr, (leap ? '闰' : '') + monthNames[lm - 1]);
         assert.equal(solarStrToLunar(iso), actual.fullStr, 'cached conversion mismatch');
-        const picker = buildDatePicker(iso, ref.range[1]);
-        assert.equal(picker.date, iso); assert.equal(picker.columns[0][0], '2025年');
-        assert.equal(picker.columns[2].length, lengths[month - 1]);
-        const currentLimit = buildDatePicker(iso, iso);
-        assert.equal(currentLimit.columns[0].at(-1), year + '年');
-        assert.equal(currentLimit.columns[1].at(-1), month + '月');
-        assert.equal(currentLimit.columns[2].at(-1), day + '日');
+        if (iso >= MIN_RECORD_DATE) {
+          const picker = buildDatePicker(iso, ref.range[1]);
+          assert.equal(picker.date, iso); assert.equal(picker.columns[0][0], '2026年');
+          assert.equal(picker.columns[2].length, lengths[month - 1]);
+          const currentLimit = buildDatePicker(iso, iso);
+          assert.equal(currentLimit.columns[0].at(-1), year + '年');
+          assert.equal(currentLimit.columns[1].at(-1), month + '月');
+          assert.equal(currentLimit.columns[2].at(-1), day + '日');
+        }
         count++; if (month === 2 && day === 29) leapDays++;
       }
     }
@@ -51,8 +53,8 @@ if (!process.argv.includes('--zone')) {
   assert.equal(solarStrToLunar('2026-10-24'), '九月十五');
   assert.equal(solarStrToLunar('2025-07-25'), '闰六月初一');
   assert.equal(solarStrToLunar('2034-01-01'), '闰冬月十一');
-  assert.equal(MIN_RECORD_DATE, '2025-01-01');
-  assert.equal(buildDatePicker('2024-12-31', '2026-10-24').date, MIN_RECORD_DATE);
+  assert.equal(MIN_RECORD_DATE, '2026-01-01');
+  assert.equal(buildDatePicker('2025-12-31', '2026-10-24').date, MIN_RECORD_DATE);
   assert.equal(buildDatePicker('2027-01-01', '2026-10-24').date, '2026-01-01');
   for (const [y,m,d] of [[2025,2,29],[2026,2,30],[2026,0,1],[2026,13,1],[1899,12,31],[2100,1,1]]) assert.throws(() => solarToLunar(y,m,d), RangeError);
   console.log(`PASS ${process.env.TZ}: ${count} civil/lunar dates and date-picker options match HKO reference; 7 leap days, month starts, leap months, cross-year and invalid-date guards.`);

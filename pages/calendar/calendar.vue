@@ -32,7 +32,7 @@
       </view>
     </view>
     <view class="month-summary">
-      <text class="summary-label">当月总输赢</text>
+      <text class="summary-label">{{ summaryLabel }}</text>
       <view class="summary-value"><text class="summary-amount" :class="[hasData ? numClass(monthTotal) : 'neutral', formattedMonthTotal.text.length > 6 ? 'summary-small' : '']">{{ hasData ? formattedMonthTotal.whole : '--' }}<text v-if="hasData && formattedMonthTotal.fraction" class="decimal-dot">.</text><text v-if="hasData">{{ formattedMonthTotal.fraction }}{{ formattedMonthTotal.suffix }}</text></text><text class="summary-unit">元</text></view>
     </view>
     <view class="calendar-footer">
@@ -55,6 +55,7 @@ export default {
   computed: {
     canGoPreviousMonth() { return `${this.year}-${String(this.month).padStart(2, '0')}` > MIN_RECORD_DATE.slice(0, 7); },
     canGoNextMonth() { return `${this.year}-${String(this.month).padStart(2, '0')}` < this.todayDate.slice(0, 7); },
+    summaryLabel() { return `${this.year}-${String(this.month).padStart(2, '0')}` === this.todayDate.slice(0, 7) ? '本月总输赢' : '当月总输赢'; },
     formattedMonthTotal() { return formatMoney(this.monthTotal); },
     grid() {
       return buildMonthGrid(this.year, this.month, this.dateMap).map(cell => ({ ...cell, money: cell.record ? formatMoney(cell.record.signed, true) : null }));
@@ -142,7 +143,7 @@ export default {
 </script>
 
 <style scoped>
-.calendar-page { box-sizing: border-box; min-height: 100vh; padding: 28rpx 24rpx 40rpx; background: var(--color-background); color: var(--color-text); }
+.calendar-page { box-sizing: border-box; min-height: 100vh; padding: 12rpx 24rpx 40rpx; background: var(--color-background); color: var(--color-text); }
 button::after { border: 0; }
 .month-nav { display: flex; align-items: center; justify-content: space-between; padding: 0 8rpx; }
 .nav-button { min-width: 44px; min-height: 44px; transition: background-color .12s; margin: 0; width: 84rpx; height: 84rpx; padding: 0; display: flex; align-items: center; justify-content: center; line-height: 1; font-size: 60rpx; border: 1rpx solid #f4dfd0; border-radius: 50%; background: #fffcf7; color: #814b3d; }
@@ -150,14 +151,14 @@ button::after { border: 0; }
 .month-title { font-size: var(--font-month-title); font-weight: 700; letter-spacing: -1rpx; }
 .button-pressed { opacity: .7; }
 .calendar-tools { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10rpx 8rpx 16rpx; }
-.calendar-actions { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; }
-.calendar-actions .calendar-action { flex: 1; width: auto; min-width: 0; padding: 0 6px; }
-.lunar-control { min-height: 44px; display: flex; flex-shrink: 0; align-items: center; margin-left: 0; white-space: nowrap; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--calendar-action-text); }
-.lunar-switch { display: flex; align-items: center; width: 52px; height: 44px; margin-left: 6px; }
+.calendar-actions { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; }
+.calendar-actions .calendar-action { flex: none; width: auto; min-width: 0; padding: 0 10px; }
+.lunar-control { min-height: 40px; display: flex; flex-shrink: 0; align-items: center; margin-left: auto; white-space: nowrap; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--calendar-action-text); }
+.lunar-switch { display: flex; align-items: center; width: 52px; height: 40px; margin-left: 6px; }
 .lunar-switch switch { flex-shrink: 0; transform: scale(.85); transform-origin: left center; }
 @media (max-width: 350px) {
   .calendar-tools, .calendar-actions { gap: 6px; }
-  .calendar-actions .calendar-action { padding: 0 3px; }
+  .calendar-actions .calendar-action { padding: 0 8px; }
 }
 .calendar-card { position: relative; overflow: hidden; padding: 24rpx 14rpx 16rpx; border-radius: var(--radius-card); background: var(--color-surface); border: 2rpx solid var(--color-border); box-shadow: var(--shadow-card); }
 .week-row { display: flex; margin-bottom: 12rpx; }

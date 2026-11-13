@@ -7,7 +7,7 @@ module.exports = async (event, { db, openid }) => {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, code: 'INVALID_DATE', message: '日期格式不正确' }
   const parsed = new Date(date + 'T00:00:00Z')
   const today = new Date(Date.now() + 28800000).toISOString().slice(0, 10)
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || date < '2025-01-01' || date > today) return { success: false, code: 'INVALID_DATE', message: '记账日期须在2025年1月1日至今天之间' }
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || date < '2026-01-01' || date > today) return { success: false, code: 'INVALID_DATE', message: '记账日期须在2026年1月1日至今天之间' }
   if (!Number.isInteger(amount) || amount < 0 || amount > 99999 || typeof isWin !== 'boolean') return { success: false, code: 'INVALID_AMOUNT', message: '金额须为0到99999的整元数字，输赢选项须有效' }
 
   await ensureUserVersion(db, openid)

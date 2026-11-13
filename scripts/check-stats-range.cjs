@@ -32,13 +32,13 @@ async function load(file) {
   const range = module.namespace;
   const today = '2026-11-12';
 
-  for (const date of ['', '2025-01-01', '2025-12-31', '2026-02-28', today]) assert.equal(range.isValidRangeDate(date, today), true, date);
-  for (const date of [null, undefined, 20260101, '2024-12-31', '2026-11-13', '2025-02-29', '2026-02-29', '2026-04-31', '2026-1-01', ' 2026-01-01']) assert.equal(range.isValidRangeDate(date, today), false, String(date));
+  for (const date of ['', '2026-01-01', '2026-02-28', today]) assert.equal(range.isValidRangeDate(date, today), true, date);
+  for (const date of [null, undefined, 20260101, '2025-12-31', '2026-11-13', '2025-02-28', '2026-02-29', '2026-04-31', '2026-1-01', ' 2026-01-01']) assert.equal(range.isValidRangeDate(date, today), false, String(date));
   assert.equal(range.isValidRangeDate('2028-02-29', '2028-02-29'), true);
-  assert.equal(range.formatRangeDate('2025-01-01'), '2025年1月1日');
+  assert.equal(range.formatRangeDate('2026-01-01'), '2026年1月1日');
 
-  range.saveStatsRange('2025-01-01', 'friends', today);
-  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '2025-01-01', tagId: 'friends' });
+  range.saveStatsRange('2026-01-01', 'friends', today);
+  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '2026-01-01', tagId: 'friends' });
   assert.equal(range.rangeTagName('friends'), '好友切磋局');
   assert.equal(range.rangeTagName('none'), '');
   assert.equal(range.rangeTagName('unknown'), '');
@@ -51,9 +51,9 @@ async function load(file) {
 
   store.set('stats_range_settings_v1', { startDate: '2026-02-30', tagId: 'friends' });
   store.set('stats_start_date', '2025-06-01');
-  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '2025-06-01', tagId: 'none' });
-  store.set('stats_range_settings_v1', { startDate: '2025-06-01', tagId: 'removed-tag' });
-  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '2025-06-01', tagId: 'none' });
+  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '', tagId: 'none' });
+  store.set('stats_range_settings_v1', { startDate: '2026-06-01', tagId: 'removed-tag' });
+  assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '2026-06-01', tagId: 'none' });
   store.set('stats_range_settings_v1', { startDate: '2026-11-13', tagId: 'friends' });
   store.set('stats_start_date', '2026-11-13');
   assert.deepEqual(clone(range.readStatsRange(today)), { startDate: '', tagId: 'none' });

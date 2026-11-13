@@ -3,6 +3,7 @@
 import { solarStrToLunar } from './lunar.js';
 import { apiAddRecord, apiGetRecord } from './api.js';
 import { getRecordSnapshot, reloadRecordSnapshot, applySavedRecord, reconcileDayRecord, invalidateRecordSnapshot } from './record-snapshot.js';
+import { MIN_RECORD_DATE } from './date-picker.js';
 export { invalidateRecordSnapshot } from './record-snapshot.js';
 
 // ========== 云端接口（全部 async，失败直接抛） ==========
@@ -35,7 +36,8 @@ export async function getSnapshotStats(startDate = '') {
 	const { records } = await getRecordSnapshot();
 	const current = today(), yearPrefix = current.slice(0, 4), monthPrefix = current.slice(0, 7);
 	const sum = rows => rows.reduce((total, record) => total + (record.isWin ? record.amount : -record.amount), 0);
-	return { total: sum(records.filter(record => !startDate || record.date >= startDate)), month: sum(records.filter(record => record.date.startsWith(monthPrefix))), year: sum(records.filter(record => record.date.startsWith(yearPrefix))) };
+	const supported = records.filter(record => record.date >= MIN_RECORD_DATE);
+	return { total: sum(supported.filter(record => !startDate || record.date >= startDate)), month: sum(supported.filter(record => record.date.startsWith(monthPrefix))), year: sum(supported.filter(record => record.date.startsWith(yearPrefix))) };
 }
 
 /**

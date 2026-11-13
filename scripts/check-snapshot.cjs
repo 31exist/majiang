@@ -54,7 +54,7 @@ async function client({ backend, data = [], store = new Map(), clock = Date.pars
 }
 
 function totals(rows, start = '') {
-  const mine = rows.filter(item => item._openid === 'u1');
+  const mine = rows.filter(item => item._openid === 'u1' && item.date >= '2026-01-01');
   const sum = list => list.reduce((value, item) => value + (item.isWin ? item.amount : -item.amount), 0);
   return {
     total: sum(mine.filter(item => !start || item.date >= start)),

@@ -108,7 +108,7 @@ export default {
     onDateChange(event) {
       if (this.saving || this.saved || event.detail.value === this.date) return;
       this.todayDate = today();
-      if (event.detail.value < MIN_RECORD_DATE) { uni.showToast({ title: '最早只能选择2025年1月1日', icon: 'none' }); return; }
+      if (event.detail.value < MIN_RECORD_DATE) { uni.showToast({ title: '最早只能选择2026年1月1日', icon: 'none' }); return; }
       if (event.detail.value > this.todayDate) { uni.showToast({ title: '不能选择今天之后的日期', icon: 'none' }); return; }
       this.date = event.detail.value; this.loadFromCloud();
     },
@@ -140,7 +140,7 @@ export default {
     async save() {
       if (!this.canEdit || this.amount === '') return;
       const date = this.date, amount = Number(this.amount), isWin = this.isWin;
-      if (date < MIN_RECORD_DATE) { uni.showToast({ title: '最早只能记录2025年1月1日', icon: 'none' }); return; }
+      if (date < MIN_RECORD_DATE) { uni.showToast({ title: '最早只能记录2026年1月1日', icon: 'none' }); return; }
       if (date > today()) { uni.showToast({ title: '不能记录今天之后的账目', icon: 'none' }); return; }
       if (!Number.isInteger(amount) || amount < 0 || amount > 99999) { uni.showToast({ title: '请输入0到99999的整元金额', icon: 'none' }); return; }
       this.saving = true;

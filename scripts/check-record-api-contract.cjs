@@ -12,11 +12,11 @@ function assertSuccess(response, action) {
 
 (async () => {
   const fixtures = Array.from({ length: 501 }, (_, index) => row(
-    new Date(Date.UTC(2025, 0, 1 + index)).toISOString().slice(0, 10),
+    new Date(Date.UTC(2027, 0, 1 + index)).toISOString().slice(0, 10),
     index % 2 ? index : -index,
     `r${String(index).padStart(4, '0')}`
   ));
-  const server = runtime(fixtures);
+  const server = runtime(fixtures, { clock: '2028-12-31T03:00:00Z' });
   const call = server.load('recordApi');
 
   // First frontend launch: full history plus lazy users migration.
@@ -28,9 +28,9 @@ function assertSuccess(response, action) {
   assert.equal(server.calls.get >= 4, true); // initial user lookup + two 500-row pages + version confirmation
 
   // Editor queries the selected day through the same public entry.
-  response = await call({ action: 'getRecord', date: '2026-04-11' });
+  response = await call({ action: 'getRecord', date: '2027-04-11' });
   assertSuccess(response, 'getRecord');
-  assert.equal(response.data.date, '2026-04-11');
+  assert.equal(response.data.date, '2027-04-11');
 
   // Create: transaction commits record and version, then returns frontend contract.
   response = await call({ action: 'saveRecord', date: '2026-10-22', amount: 88, isWin: false });

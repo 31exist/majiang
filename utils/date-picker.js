@@ -1,5 +1,5 @@
 // Display only selectable dates; clamp day when the year or month changes.
-export const MIN_RECORD_DATE = '2025-01-01';
+export const MIN_RECORD_DATE = '2026-01-01';
 
 export function buildDatePicker(selected, limit) {
   const firstYear = Number(MIN_RECORD_DATE.slice(0, 4));
