@@ -1,17 +1,28 @@
-# HBuilderX / uni-app 编译产物与本机配置
-unpackage/
-.hbuilderx/
+# 本机工具、依赖及构建产物
 .DS_Store
-project.private.config.json
-
-# 安装依赖、日志和临时文件
+.idea/
+.hbuilderx/
+.local-data/
 node_modules/
+unpackage/
+dist/
 *.log
 *.tmp
-
-# 本机环境变量与凭据
+project.private.config.json
+# 私密配置；环境示例只包含占位符
 .env
 .env.*
 !.env.example
+!.env.*.example
 *.pem
 *.key
+# 历史账目导出和迁移输出，不入版本控制
+exports/
+import-output/
+
+# 根目录中历史遗留的Go缓存
+/go-build/
+/go-mod/
+/go-path/
+# 仅包含可公开的微信云托管传输配置
+!client/.env.production

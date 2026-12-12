@@ -1,0 +1,10 @@
+-- 当前完整建表定义；仅用于新空库，服务不会自动执行DDL。
+CREATE TABLE `user` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户主键',
+  `open_id` VARBINARY(255) NOT NULL COMMENT '微信OpenID，精确区分大小写',
+  `win_lose_hash` CHAR(64) NOT NULL COMMENT '完整账目的SHA-256摘要',
+  `create_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间，北京时间',
+  `update_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '修改时间，北京时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_open_id` (`open_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=1000 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
