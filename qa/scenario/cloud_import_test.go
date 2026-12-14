@@ -157,7 +157,7 @@ func assertImportedRows(t *testing.T, pool *sql.DB, openids []string, createdMs,
 	t.Helper()
 	openid2Canonical := map[string]string{openids[0]: "2024-02-29|200\n2025-12-31|-90\n", openids[1]: "2026-01-01|0\n", openids[2]: ""}
 	uid2Openid := make(map[uint64]string)
-	rows, err := pool.Query("SELECT id,open_id,win_lose_hash,create_at,update_at FROM `user` WHERE open_id IN (?,?,?)", openids[0], openids[1], openids[2])
+	rows, err := pool.Query("SELECT id,open_id,win_loss_hash,create_at,update_at FROM `user` WHERE open_id IN (?,?,?)", openids[0], openids[1], openids[2])
 	if err != nil {
 		t.Fatal(err)
 	}

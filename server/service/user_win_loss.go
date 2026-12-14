@@ -19,7 +19,7 @@ import (
 type UserWinLossService struct{}
 
 type UserWinLossHash struct {
-	WinLoseHash string `json:"win_lose_hash"`
+	WinLossHash string `json:"win_loss_hash"`
 }
 
 type UserWinLossItem struct {
@@ -51,7 +51,7 @@ type GetUserWinLossListReq struct {
 
 type GetUserWinLossListResp struct {
 	Items       []UserWinLossItem `json:"items"`
-	WinLoseHash *string           `json:"win_lose_hash,omitempty"`
+	WinLossHash *string           `json:"win_loss_hash,omitempty"`
 }
 
 func NewUserWinLossService() *UserWinLossService {
@@ -75,11 +75,11 @@ func (s *UserWinLossService) SaveUserWinLoss(ctx context.Context, req SaveUserWi
 
 // GetUserWinLossHash仅读取已保存的摘要，不查询明细或在读取时修库。
 func (s *UserWinLossService) GetUserWinLossHash(ctx context.Context, req GetUserWinLossHashReq) (GetUserWinLossHashResp, error) {
-	hash, err := readUserWinLoseHash(ctx, req.Uid)
+	hash, err := readUserWinLossHash(ctx, req.Uid)
 	if err != nil {
 		return GetUserWinLossHashResp{}, err
 	}
-	return GetUserWinLossHashResp{UserWinLossHash: UserWinLossHash{WinLoseHash: hash}}, nil
+	return GetUserWinLossHashResp{UserWinLossHash: UserWinLossHash{WinLossHash: hash}}, nil
 }
 
 func (s *UserWinLossService) GetUserWinLossList(ctx context.Context, req GetUserWinLossListReq) (GetUserWinLossListResp, error) {
@@ -120,7 +120,7 @@ func (s *UserWinLossService) writeUserWinLoss(ctx context.Context, req SaveUserW
 	if err != nil {
 		return err
 	}
-	_, err = userDao.UpdateById(ctx, req.Uid, map[string]any{"win_lose_hash": CalculateUserWinLossHash(rows)})
+	_, err = userDao.UpdateById(ctx, req.Uid, map[string]any{"win_loss_hash": CalculateUserWinLossHash(rows)})
 	return err
 }
 
@@ -132,13 +132,13 @@ func (s *UserWinLossService) getFullSnapshot(ctx context.Context, uid uint64) (G
 	if snapshot == nil {
 		return GetUserWinLossListResp{}, consts.ErrUnauthorized
 	}
-	if err := model.ValidateWinLoseHash(snapshot.WinLoseHash); err != nil {
+	if err := model.ValidateWinLossHash(snapshot.WinLossHash); err != nil {
 		return GetUserWinLossListResp{}, consts.ErrInvalidSnapshot
 	}
-	return GetUserWinLossListResp{Items: userWinLossItems(snapshot.Records), WinLoseHash: &snapshot.WinLoseHash}, nil
+	return GetUserWinLossListResp{Items: userWinLossItems(snapshot.Records), WinLossHash: &snapshot.WinLossHash}, nil
 }
 
-func readUserWinLoseHash(ctx context.Context, uid uint64) (string, error) {
+func readUserWinLossHash(ctx context.Context, uid uint64) (string, error) {
 	if uid == 0 {
 		return "", consts.ErrUnauthorized
 	}
@@ -149,10 +149,10 @@ func readUserWinLoseHash(ctx context.Context, uid uint64) (string, error) {
 	if user == nil {
 		return "", consts.ErrUnauthorized
 	}
-	if err := model.ValidateWinLoseHash(user.WinLoseHash); err != nil {
+	if err := model.ValidateWinLossHash(user.WinLossHash); err != nil {
 		return "", consts.ErrInvalidSnapshot
 	}
-	return user.WinLoseHash, nil
+	return user.WinLossHash, nil
 }
 
 func parsePlayDate(value string) (time.Time, error) {

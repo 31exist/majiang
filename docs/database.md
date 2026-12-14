@@ -8,14 +8,14 @@
 |---|---|---|
 | id | BIGINT UNSIGNED AUTO_INCREMENT | 用户主键，从1000起 |
 | open_id | VARBINARY(255) | 精确区分大小写的微信OpenID，唯一索引 |
-| win_lose_hash | CHAR(64) | 完整真实账目的SHA-256字符串 |
+| win_loss_hash | CHAR(64) | 完整真实账目的SHA-256字符串 |
 | create_at / update_at | DATETIME(3) | 北京时间审计字段 |
 
 用户 `id` 从1000开始，关联表 `uid` 使用相同值；不得只改用户表主键而遗漏账目或会话关联。2026-12-12 已将35个存量用户按旧ID升序映射为1000–1034，同步440条账目与13条会话，下一自增值1035；除用户编号及关联UID外的内容和时间均保持不变。私有映射、备份与核验回执位于 `.local-data/uid-renumber-20261212/`。
 
 AppID仅后端配置，不存用户列。登录和迁移必须保持原小程序AppID，不能使用参考工程AppID；相同自然人在不同AppID下的OpenID不同。
 
-win_lose_hash直接保存64位小写SHA-256字符串；空账本为`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。不再保存JSON、账本版本或记录条数。
+win_loss_hash直接保存64位小写SHA-256字符串；空账本为`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。不再保存JSON、账本版本或记录条数。
 
 hash为完整真实账目的SHA-256，日期升序，逐行`YYYY-MM-DD|金额\n`，正金额不加+，0无符号和前导零，最后一行含换行。不包含ID或审计时间；0元行和2026年前真实记录参与，无记录日期不补行。条数需要时由实际记录计算，不再存入元信息。
 
@@ -48,7 +48,7 @@ hash为完整真实账目的SHA-256，日期升序，逐行`YYYY-MM-DD|金额\n`
 保存事务先SELECT用户行FOR UPDATE取得同用户写入顺序，再写明细、读取全量、重算hash、回写字符串并提交。各Dao共用事务context，不做CAS或自动重放。即使同金额重复保存摘要不变，用户行锁仍保证并发保存一致。
 
 
-数据库隔离级别沿用实例默认值，应用不通过连接参数、TxOptions或SET语句声明/覆盖隔离级别，也不要求实例必须使用REPEATABLE READ。完整快照由专用UserWinLossSnapshotDao以一条固定LEFT JOIN同时读取user元信息和user_win_loss明细，uid使用参数绑定、日期升序。默认READ COMMITTED下每条语句具有独立一致性读视图，因此不把两次SELECT的结果拼成快照，也无需额外读事务、锁或重试。无用户返回未授权；存在用户但没有明细时返回对应win_lose_hash及空数组，实际0元记录由非空明细id保留。普通区间查询只读明细，摘要接口只读用户摘要。
+数据库隔离级别沿用实例默认值，应用不通过连接参数、TxOptions或SET语句声明/覆盖隔离级别，也不要求实例必须使用REPEATABLE READ。完整快照由专用UserWinLossSnapshotDao以一条固定LEFT JOIN同时读取user元信息和user_win_loss明细，uid使用参数绑定、日期升序。默认READ COMMITTED下每条语句具有独立一致性读视图，因此不把两次SELECT的结果拼成快照，也无需额外读事务、锁或重试。无用户返回未授权；存在用户但没有明细时返回对应win_loss_hash及空数组，实际0元记录由非空明细id保留。普通区间查询只读明细，摘要接口只读用户摘要。
 
 create_at由数据库DEFAULT维护，update_at由真实字段变更的ON UPDATE维护；关闭GORM自动时间赋值。重复保存同一金额摘要不变，不会伪造新的更新时间。
 
@@ -56,6 +56,6 @@ create_at由数据库DEFAULT维护，update_at由真实字段变更的ON UPDATE�
 
 ## 已有新库的字段转换
 
-在新云托管服务维护期间，备份用户表与账目，新增可空win_lose_hash列，从旧JSON的hash复制字符串，逐用户按真实账目核对并确认审计时间未变，再删除旧JSON列、将新列改为CHAR(64) NOT NULL。MySQL DDL有隐式提交，按分步回执核验，不将多条DDL声称为一个可回滚事务。转换不改UID、OpenID、金额、会话或原审计时间，旧服务不动。服务不在启动时自动迁移。
+在新云托管服务维护期间，备份用户表与账目，新增可空win_loss_hash列，从旧JSON的hash复制字符串，逐用户按真实账目核对并确认审计时间未变，再删除旧JSON列、将新列改为CHAR(64) NOT NULL。MySQL DDL有隐式提交，按分步回执核验，不将多条DDL声称为一个可回滚事务。转换不改UID、OpenID、金额、会话或原审计时间，旧服务不动。服务不在启动时自动迁移。
 
-2026-12-12 已由用户在平台完成字段转换，并由维护程序独立回读核验：37个用户、462条账目，旧JSON列已删除，win_lose_hash为CHAR(64) NOT NULL；摘要与真实账目及迁移前备份一致，UID、身份、金额和原审计时间未变。原应用账号无ALTER权限，仍保持原权限，未扩大应用账号权限。私有备份及核验回执见 `.local-data/hash-only-20261212/`。
+2026-12-13由用户完成生产列改名为 `win_loss_hash`，配套后端 `golang-x9jo-013` 已部署并接管100%流量。独立只读核验确认旧列不存在、新列为CHAR(64) NOT NULL，39个用户、507条账目的摘要全部与真实明细一致；部署操作没有改写账目或重算持久化摘要。

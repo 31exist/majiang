@@ -1,9 +1,6 @@
 <template>
+  <CalendarNavigation title="多月日历" back />
   <view class="overview-page" @touchstart="beginScroll" @touchmove="allowPagination" @touchend="finishScroll" @touchcancel="cancelScroll">
-    <view class="overview-heading">
-      <text class="overview-title">多月日历</text>
-      <button class="calendar-action" hover-class="calendar-action-pressed" @tap="backToMonth">返回单月</button>
-    </view>
     <view class="month-grid">
       <button v-for="card in cards" :key="card.key" class="mini-month" :aria-label="monthLabel(card)" :aria-busy="card.status === 'loading'" hover-class="month-pressed" @tap="onMonthTap(card.key)">
         <view class="mini-heading">
@@ -31,6 +28,7 @@
 </template>
 
 <script>
+import CalendarNavigation from '@/components/CalendarNavigation.vue';
 import { getShareAppMessage } from '@/utils/share.js';
 import { getMonthMaps, today, refreshRecordSnapshot } from '@/utils/storage.js';
 import { overviewMonths, overviewGrid, overviewPageSize } from '@/utils/calendar-overview.js';
@@ -54,10 +52,11 @@ function pairHeights(months, scale, overhead) {
 function estimatedPageSize() {
   const { windowWidth, windowHeight } = windowMetrics();
   const scale = windowWidth / 750;
-  return overviewPageSize(windowHeight, 44 + 52 * scale, pairHeights(overviewMonths(today()), scale, 66 + 36 * scale), 20 * scale);
+  return overviewPageSize(windowHeight, 32 * scale, pairHeights(overviewMonths(today()), scale, 66 + 36 * scale), 20 * scale);
 }
 
 export default {
+  components: { CalendarNavigation },
   data() {
     const todayDate = today();
     const pageSize = estimatedPageSize();
@@ -214,46 +213,43 @@ export default {
     resultText(value) { return value > 0 ? '赢' : value < 0 ? '输' : '平'; },
     amountClass(value) { return value > 0 ? 'pos' : value < 0 ? 'neg' : 'zero'; },
     cellClass(cell) {
-      return [cell.isEmpty ? 'empty-cell' : '', cell.date > this.todayDate ? 'future-cell' : '', cell.record ? cell.record.signed > 0 ? 'has-win' : cell.record.signed < 0 ? 'has-loss' : 'has-zero' : ''];
+      return [cell.isEmpty ? 'empty-cell' : '', cell.record ? cell.record.signed > 0 ? 'has-win' : cell.record.signed < 0 ? 'has-loss' : 'has-zero' : ''];
     }
   }
 };
 </script>
 
 <style scoped>
-.overview-page { box-sizing: border-box; min-height: 100vh; padding: 32rpx 24rpx 40rpx; background: var(--color-background); color: var(--color-text); }
+.overview-page { box-sizing: border-box; padding: 40rpx 24rpx 40rpx; background: var(--color-background); color: var(--color-text); }
 button::after { border: 0; }
-.overview-heading { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 16rpx; }
-.overview-title { font-size: 44rpx; font-weight: 500; }
-.month-grid { display: flex; flex-wrap: wrap; gap: 20rpx 16rpx; margin-top: 20rpx; }
-.mini-month { box-sizing: border-box; width: calc((100% - 16rpx) / 2); min-width: 0; margin: 0; padding: 16rpx 8rpx 10rpx; border: 1rpx solid #ece5dd; border-radius: 24rpx; background: var(--color-surface); box-shadow: none; color: var(--color-text); text-align: left; line-height: 1.3; }
-.month-pressed { background: #fff8f1; }
-.mini-heading { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; justify-content: space-between; gap: 0 6rpx; min-height: 42px; padding: 0 4rpx; margin-bottom: 4rpx; }
-.mini-month-name { flex-shrink: 0; font-size: 15px; font-weight: 500; color: #4f4138; }
-.mini-total { margin-left: auto; font-size: 16px; font-weight: 600; white-space: nowrap; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+.month-grid { display: flex; flex-wrap: wrap; gap: 24rpx 16rpx; }
+.mini-month { box-sizing: border-box; width: calc((100% - 16rpx) / 2); min-width: 0; margin: 0; padding: 14rpx 8rpx 12rpx; border: 1px solid #dce1e7; border-radius: 24rpx; background: var(--color-surface); box-shadow: 0 2px 6px rgba(25,35,50,.02); color: var(--color-text); text-align: left; line-height: 1.3; }
+.month-pressed { background: #f1f3f5; }
+.mini-heading { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; justify-content: space-between; gap: 4rpx 6rpx; min-height: 34px; padding: 0 6rpx 6rpx; margin-bottom: 4rpx; border-bottom: 1rpx solid #e6e9ed; }
+.mini-month-name { flex-shrink: 0; font-size: 16px; font-weight: 600; color: #25282d; }
+.mini-total { margin-left: auto; font-size: 16px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; line-height: 1.35; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
 .mini-calendar { position: relative; }
 .week-row { display: flex; margin-bottom: 4rpx; }
-.week-cell { width: 14.285714%; text-align: center; color: var(--color-text-secondary); font-size: 12px; line-height: 24px; }
+.week-cell { width: 14.285714%; text-align: center; color: var(--color-text-secondary); font-size: 13px; font-weight: 500; line-height: 26px; }
 .date-grid { display: flex; flex-wrap: wrap; }
 .date-slot { width: 14.285714%; box-sizing: border-box; padding: 2rpx 1rpx; }
 .mini-cell { box-sizing: border-box; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8rpx; font-variant-numeric: tabular-nums; }
-.cell-day { font-size: 16px; line-height: 20px; font-weight: 400; color: #6e6158; font-family: var(--font-numbers); letter-spacing: -.2px; }
-.cell-result { height: 16px; font-size: 13px; line-height: 16px; font-weight: 400; }
+.cell-day { font-size: 16px; line-height: 20px; font-weight: 500; color: #454b53; font-family: var(--font-numbers); letter-spacing: -.2px; }
+.cell-result { height: 16px; font-size: 13px; line-height: 16px; font-weight: 500; }
 .empty-cell { visibility: hidden; }
-.future-cell .cell-day { color: var(--color-text-meta); }
-.has-win { background: #fff8f6; }
-.has-loss { background: #f5f8f4; }
-.has-zero { background: #fcfaf6; }
+.has-win { background: #fcf0f0; }
+.has-loss { background: #edf5f1; }
+.has-zero { background: #f3f4f6; }
 .pos { color: var(--color-win); }
 .neg { color: var(--color-loss); }
 .zero { color: var(--color-zero); }
-.cell-result.pos { color: #9c554e; }
-.cell-result.neg { color: #496e58; }
-.cell-result.zero { color: #7b6756; }
+.cell-result.pos { color: var(--color-win); }
+.cell-result.neg { color: var(--color-loss); }
+.cell-result.zero { color: var(--color-zero); }
 .neutral { color: var(--color-text-secondary); }
 .month-status { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12rpx; border-radius: 16rpx; background: rgba(255,255,255,.94); color: var(--color-text-secondary); font-size: var(--font-caption); }
-.query-spinner { width: 36rpx; height: 36rpx; box-sizing: border-box; border: 3rpx solid #eac8b8; border-top-color: var(--color-brand); border-radius: 50%; animation: query-spin .95s linear infinite; }
+.query-spinner { width: 36rpx; height: 36rpx; box-sizing: border-box; border: 3rpx solid #dce0e5; border-top-color: var(--color-brand); border-radius: 50%; animation: query-spin .95s linear infinite; }
 @keyframes query-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .query-spinner { animation: none; } }
-@media screen and (max-width: 350px) { .cell-day { font-size: 15px; } }
+@media screen and (max-width: 350px) { .mini-heading { padding-left: 2rpx; padding-right: 2rpx; } }
 </style>

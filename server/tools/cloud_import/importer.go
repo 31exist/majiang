@@ -29,7 +29,7 @@ var beijing = time.FixedZone("Asia/Shanghai", 8*60*60)
 
 type ImportUser struct {
 	OpenId      string `json:"open_id"`
-	WinLoseHash string `json:"win_lose_hash"`
+	WinLossHash string `json:"win_loss_hash"`
 	CreateAt    int64  `json:"create_at_ms"`
 	UpdateAt    int64  `json:"update_at_ms"`
 	Derived     bool   `json:"derived_user,omitempty"`
@@ -112,7 +112,7 @@ func ReadCloud(req ReadCloudReq) (Dataset, error) {
 	}
 	for _, user := range openid2User {
 		records := openid2Records[user.OpenId]
-		user.WinLoseHash = ledgerHash(records)
+		user.WinLossHash = ledgerHash(records)
 		data.Users = append(data.Users, user)
 	}
 	sortDataset(&data)
@@ -167,8 +167,8 @@ func ledgerHash(records []ImportRecord) string {
 	return hex.EncodeToString(digest.Sum(nil))
 }
 
-// decodeWinLoseHash只接受持久化的64位小写摘要，不再读取旧版本或JSON元信息。
-func decodeWinLoseHash(raw any) (string, error) {
+// decodeWinLossHash只接受持久化的64位小写摘要，不再读取旧版本或JSON元信息。
+func decodeWinLossHash(raw any) (string, error) {
 	var hash string
 	switch value := raw.(type) {
 	case string:
@@ -176,10 +176,10 @@ func decodeWinLoseHash(raw any) (string, error) {
 	case []byte:
 		hash = string(value)
 	default:
-		return "", fmt.Errorf("win_lose_hash必须为字符串")
+		return "", fmt.Errorf("win_loss_hash必须为字符串")
 	}
 	if !digestPattern.MatchString(hash) {
-		return "", fmt.Errorf("win_lose_hash须为64位小写SHA-256")
+		return "", fmt.Errorf("win_loss_hash须为64位小写SHA-256")
 	}
 	return hash, nil
 }
@@ -375,7 +375,7 @@ func validateDataset(data Dataset, now time.Time) error {
 	}
 	openid2User := make(map[string]ImportUser)
 	for _, user := range data.Users {
-		if !identityPattern.MatchString(user.OpenId) || !digestPattern.MatchString(user.WinLoseHash) || !validTimestamps(user.CreateAt, user.UpdateAt) {
+		if !identityPattern.MatchString(user.OpenId) || !digestPattern.MatchString(user.WinLossHash) || !validTimestamps(user.CreateAt, user.UpdateAt) {
 			return fmt.Errorf("迁移用户身份、摘要或时间无效")
 		}
 		if _, exists := openid2User[user.OpenId]; exists {
@@ -398,8 +398,8 @@ func validateDataset(data Dataset, now time.Time) error {
 	}
 	for _, user := range data.Users {
 		records := openid2Records[user.OpenId]
-		if user.WinLoseHash != ledgerHash(records) {
-			return fmt.Errorf("迁移用户win_lose_hash与真实明细不一致")
+		if user.WinLossHash != ledgerHash(records) {
+			return fmt.Errorf("迁移用户win_loss_hash与真实明细不一致")
 		}
 	}
 	return nil

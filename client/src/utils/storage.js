@@ -76,34 +76,17 @@ export function formatDateCN(dateStr) {
 	return `${parseInt(m, 10)}月${parseInt(d, 10)}日`;
 }
 
-export function buildMonthGrid(year, month, dateMap) {
-	const firstDay = new Date(year, month - 1, 1);
-	const daysInMonth = new Date(year, month, 0).getDate();
-	const startPadding = (firstDay.getDay() + 6) % 7;
-
-	const grid = [];
-
-	for (let i = 0; i < startPadding; i++) {
-		grid.push({ date: '', day: '', isEmpty: true });
-	}
-
-	for (let d = 1; d <= daysInMonth; d++) {
-		const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-		grid.push({
-			date: dateStr,
-			day: d,
-			isEmpty: false,
-			record: dateMap[dateStr] || null,
-			lunar: solarStrToLunar(dateStr)
-		});
-	}
-
-	const remain = Math.ceil(grid.length / 7) * 7 - grid.length;
-	for (let d = 1; d <= remain; d++) {
-		grid.push({ date: '', day: '', isEmpty: true });
-	}
-
-	return grid;
+export function buildMonthGrid(year, month, dateMap = {}) {
+  const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const length = Math.ceil((offset + count) / 7) * 7;
+  return Array.from({ length }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - 1, index - offset + 1));
+    const dateStr = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+    const isOutsideMonth = date.getUTCMonth() + 1 !== month;
+    return { date: dateStr, day: date.getUTCDate(), isEmpty: false, isOutsideMonth,
+      record: isOutsideMonth ? null : dateMap[dateStr] || null, lunar: solarStrToLunar(dateStr) };
+  });
 }
 
 // null means the day has no record; failed reads still throw and block saving.

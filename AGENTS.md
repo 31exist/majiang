@@ -7,6 +7,7 @@
 - 唯一新工程：`/Users/jiaobao/Documents/vibecoding/majiang`。旧工程`/Users/jiaobao/Desktop/vibe coding/HBuilderProjects/majiang`只作为迁移来源，不修改、不清库、不运行其临时删除脚本。基准为旧工程本地`main`的`193dd8f`，不是2026年10月的旧工作副本。
 - `quelizhuo`只供工程参考，不复制其真实配置、账号、数据库或专属训练/支付业务，不改动其工作区。
 - 默认仅本地修改与检查。未经用户明确要求，不初始化/提交/推送Git，不访问GitHub远端、不建PR、不合并，不部署云托管、不运行生产SQL或导入真实数据。
+- 用户已要求前端修改检查通过后自动上传小程序开发版本，不再逐次询问；上传不等于提交审核或正式上线，交付时明确平台实际状态。
 - 用户已暂停UI自动化和录屏；不要操作用户微信。必要检查使用本地逻辑、HTTP/数据库测试及编译，区分模拟、真实MySQL、容器与手机真机覆盖。
 - 用户要求先看方案时不修改代码；已确认的页面配色、字号、布局、分享与交互保持不变。
 
@@ -21,13 +22,15 @@
 - Go包名与目录一致，多词snake_case，注释中文，使用gofmt、jsoniter及具名请求响应。按后端skill维护Model、Dao、ctx_param、gin_http_adpt和显式初始化。
 - 数据库、会话、Uid、事务及logid从标准context传递，无全局DB回退、伪造身份或开发免登录。配置启动加载一次，dev/prod按完整分组读取，不跨组回退。
 
+- 2026-12-13经用户批准完成生产摘要列改名及配套后端部署，当前生产字段为win_loss_hash；前后端只使用win_loss_hash，不保留旧字段回退，不自动执行数据库DDL。
+
 ## 数据与接口
 
-- 数据库为user、user_session、user_win_loss三张表。user仅以open_id唯一识别用户，不存wechat_app_id；OpenID使用VARBINARY(255)精确比较。user.win_lose_hash是CHAR(64)，仅保存完整账目的SHA-256字符串；不另存累计、月、年金额或引入通用属性表。
+- 数据库为user、user_session、user_win_loss三张表。user仅以open_id唯一识别用户，不存wechat_app_id；OpenID使用VARBINARY(255)精确比较。user.win_loss_hash是CHAR(64)，仅保存完整账目的SHA-256字符串；不另存累计、月、年金额或引入通用属性表。
 - 每用户每日一条，user_win_loss.play_date是DATE，amount是带正负的INT整数元，当前录入范围-99999～99999，0表示平；不保存is_win。新增和编辑范围为2026-01-01至北京时间今天；迁移和完整快照保留更早真实历史，当前界面与统计沿用2026年下限。
-- 保存明细和完整账目hash必须在同一事务。先SELECT用户行FOR UPDATE串行同用户保存，然后upsert、读取全量、重算并更新hash；不做版本递增、CAS或自动重放。0元和更早真实历史参与摘要，ID和审计时间不参与；完整快照用一条固定LEFT JOIN同时读取items和win_lose_hash，区间只读明细。沿用数据库默认隔离级别，不在DSN、TxOptions或SET中额外声明/覆盖。
+- 保存明细和完整账目hash必须在同一事务。先SELECT用户行FOR UPDATE串行同用户保存，然后upsert、读取全量、重算并更新hash；不做版本递增、CAS或自动重放。0元和更早真实历史参与摘要，ID和审计时间不参与；完整快照用一条固定LEFT JOIN同时读取items和win_loss_hash，区间只读明细。沿用数据库默认隔离级别，不在DSN、TxOptions或SET中额外声明/覆盖。
 - 云托管仅负责传输，业务鉴权使用微信code换取独立Bearer会话。数据库只存token哈希；不信任客户端Uid/OpenID或可伪造的HTTP身份头。
-- 接口仅GET/POST、动作式路径、snake_case，统一code/message/data，详见contracts/http/README.md。Uid为十进制字符串；amount为JSON整数。保存success-only，全量附带持久化win_lose_hash字符串，单日和区间不附带。摘要检查接口get_user_win_loss_hash只读用户表，不临时计算。不存在账本版本或元信息JSON。
+- 接口仅GET/POST、动作式路径、snake_case，统一code/message/data，详见contracts/http/README.md。Uid为十进制字符串；amount为JSON整数。保存success-only，全量附带持久化win_loss_hash字符串，单日和区间不附带。摘要检查接口get_user_win_loss_hash只读用户表，不临时计算。不存在账本版本或元信息JSON。
 - 会话固定7天不滑动续期；Ristretto只缓存已验证会话身份，token SHA-256为key，最多1小时且不超过实际到期，命中不续TTL。账目摘要直接读持久化值，不放长时缓存。
 - MySQL单数表名、无外键、禁止AutoMigrate，完整DDL按表放`server/database/schema/`。用户身份比较大小写敏感。
 - DATE是业务日，不做时区平移；时间为北京时间DATETIME(3)，字段create_at/update_at，正常由DB默认值及ON UPDATE维护，历史导入显式保留原毫秒时间。

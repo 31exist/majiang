@@ -85,7 +85,7 @@ func TestKnownRequestTypesAreStrictAndUnknownFieldsIgnored(t *testing.T) {
 	// 合法查询的额外字段忽略，实际UID仍取会话；只查询当前日，不查询元信息。
 	mock.ExpectQuery("SELECT .* FROM `user_win_loss`").WithArgs(uint64(42), "2026-01-01", "2026-01-01").WillReturnRows(sqlmock.NewRows([]string{"id", "uid", "play_date", "amount"}))
 	response := ownedRouterRequest(engine, token, http.MethodGet, "/api/user_win_loss/get_user_win_loss_list?start_date=2026-01-01&end_date=2026-01-01&uid=999&extra=ignored", "")
-	if response.Code != 200 || !strings.Contains(response.Body.String(), `"items":[]`) || (strings.Contains(response.Body.String(), `"stat"`) || strings.Contains(response.Body.String(), `"win_lose_hash"`)) {
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"items":[]`) || (strings.Contains(response.Body.String(), `"stat"`) || strings.Contains(response.Body.String(), `"win_loss_hash"`)) {
 		t.Fatal("单日空结果应为空列表且无stat", response.Body.String())
 	}
 }
@@ -133,11 +133,11 @@ func ownedRouterRequest(engine http.Handler, token, method, path, body string) *
 func TestSaveReturnsSuccessWithoutStat(t *testing.T) {
 	engine, mock, token := routerFixture(t)
 	mock.ExpectBegin()
-	mock.ExpectQuery("SELECT .* FROM `user`.*FOR UPDATE").WillReturnRows(sqlmock.NewRows([]string{"id", "win_lose_hash"}).AddRow(42, model.EmptyWinLossHash))
+	mock.ExpectQuery("SELECT .* FROM `user`.*FOR UPDATE").WillReturnRows(sqlmock.NewRows([]string{"id", "win_loss_hash"}).AddRow(42, model.EmptyWinLossHash))
 	mock.ExpectExec("INSERT INTO user_win_loss").WillReturnResult(sqlmock.NewResult(11, 1))
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("CST", 8*3600))
 	mock.ExpectQuery("SELECT .* FROM `user_win_loss`").WillReturnRows(sqlmock.NewRows([]string{"id", "uid", "play_date", "amount"}).AddRow(11, 42, day, 0))
-	mock.ExpectExec("UPDATE `user` SET `win_lose_hash`=").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE `user` SET `win_loss_hash`=").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 	response := ownedRouterRequest(engine, token, "POST", "/api/user_win_loss/save_user_win_loss", `{"play_date":"2026-01-01","amount":0}`)
 	var body struct {
@@ -161,14 +161,14 @@ func TestPublicResponseShapes(t *testing.T) {
 	}{
 		{"登录身份平铺", auth.WechatLoginHttpResp{Token: "token", ExpireAt: "expires", Uid: "9007199254740993"}, `{"token":"token","expire_at":"expires","uid":"9007199254740993"}`},
 		{"账目仅日期金额", service.UserWinLossItem{PlayDate: "2026-12-12", Amount: 0}, `{"play_date":"2026-12-12","amount":0}`},
-		{"校验仅摘要", service.UserWinLossHash{WinLoseHash: "digest"}, `{"win_lose_hash":"digest"}`},
+		{"校验仅摘要", service.UserWinLossHash{WinLossHash: "digest"}, `{"win_loss_hash":"digest"}`},
 	}
 	cases = append(cases,
 		struct {
 			name     string
 			value    any
 			expected string
-		}{"全量附带持久化元信息", user_win_loss.GetUserWinLossListHttpResp{Items: []service.UserWinLossItem{}, WinLoseHash: hashPointer("digest")}, `{"items":[],"win_lose_hash":"digest"}`},
+		}{"全量附带持久化元信息", user_win_loss.GetUserWinLossListHttpResp{Items: []service.UserWinLossItem{}, WinLossHash: hashPointer("digest")}, `{"items":[],"win_loss_hash":"digest"}`},
 		struct {
 			name     string
 			value    any

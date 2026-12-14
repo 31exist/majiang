@@ -11,20 +11,20 @@
 | 方法 | URI | 请求 | 成功data |
 |---|---|---|---|
 | POST | `/api/auth/wechat_login` | `{code}` | `{token,expire_at,uid}` |
-| GET | `/api/user_win_loss/get_user_win_loss_hash` | 无 | `{win_lose_hash:"64位小写SHA-256"}` |
-| GET | `/api/user_win_loss/get_user_win_loss_list` | 不传日期 | `{items:Item[],win_lose_hash:"64位小写SHA-256"}` |
+| GET | `/api/user_win_loss/get_user_win_loss_hash` | 无 | `{win_loss_hash:"64位小写SHA-256"}` |
+| GET | `/api/user_win_loss/get_user_win_loss_list` | 不传日期 | `{items:Item[],win_loss_hash:"64位小写SHA-256"}` |
 | GET | `/api/user_win_loss/get_user_win_loss_list` | 同时传`start_date`、`end_date` | `{items:Item[]}` |
 | POST | `/api/user_win_loss/save_user_win_loss` | `{play_date,amount}` | `{}` |
 
 Item仅为`{play_date:"2026-12-12",amount:-200}`。不返回数据库主键或审计时间。区间包含两端、按日期升序，单日用两个相同日期。空数组为[]，没有记录与真实0元区分。区间起点不早于2026-01-01，起点不晚于终点；读取终点可以在未来，仅返回已有记录。完整快照包含更早真实历史。
 
-`win_lose_hash`直接来自`user.win_lose_hash`字符串列，不在查询时重算、不扫描修库、不放后端长时缓存。完整快照通过一条固定LEFT JOIN语句读取用户摘要与明细，使两者来自同一读视图；区间查询只读取明细。不存在的用户返回未授权，不冒充空账本。旧元信息检查路径不再注册，也不提供健康检查、删除或独立金额统计接口。
+`win_loss_hash`直接来自`user.win_loss_hash`字符串列，不在查询时重算、不扫描修库、不放后端长时缓存。完整快照通过一条固定LEFT JOIN语句读取用户摘要与明细，使两者来自同一读视图；区间查询只读取明细。不存在的用户返回未授权，不冒充空账本。旧元信息检查路径不再注册，也不提供健康检查、删除或独立金额统计接口。
 
 ## 保存与摘要
 
 日期和金额必填。保存日期范围2026-01-01至服务器北京时间今天，金额-99999～99999整数。每用户每天一条，同日覆盖不累加，0元直接保存，重复同金额不改变摘要。
 
-同一个事务中先SELECT用户行FOR UPDATE，串行同用户保存，然后upsert当日记录，读取完整账目，计算SHA-256，更新user.win_lose_hash后提交。任一步失败全部回滚。不做版本递增、CAS、自动重放或额外COUNT。平台默认隔离级别保持不变，不通过DSN、TxOptions或SET声明/覆盖。
+同一个事务中先SELECT用户行FOR UPDATE，串行同用户保存，然后upsert当日记录，读取完整账目，计算SHA-256，更新user.win_loss_hash后提交。任一步失败全部回滚。不做版本递增、CAS、自动重放或额外COUNT。平台默认隔离级别保持不变，不通过DSN、TxOptions或SET声明/覆盖。
 
 摘要按日期升序，每条编码为`YYYY-MM-DD|带符号整数金额\n`，正数不加+，0无符号，无前导零，最后一条也有换行。历史与0元行参与，无记录日期不补行，ID和审计时间不参与。空账本为空字符串的SHA-256。
 

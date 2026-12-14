@@ -22,7 +22,7 @@ type PeriodTotals struct {
 }
 type UserReport struct {
 	OwnerHash   string `json:"owner_hash"`
-	Hash        string `json:"win_lose_hash"`
+	Hash        string `json:"win_loss_hash"`
 	TotalCount  string `json:"total"`
 	DerivedUser bool   `json:"derived_user"`
 	Totals
@@ -57,7 +57,7 @@ func BuildReport(data Dataset) (Report, error) {
 		digest := sha256.Sum256([]byte(data.AppId + "\x00" + user.OpenId))
 		records := openid2Records[user.OpenId]
 		item := UserReport{
-			OwnerHash: hex.EncodeToString(digest[:]), Hash: user.WinLoseHash,
+			OwnerHash: hex.EncodeToString(digest[:]), Hash: user.WinLossHash,
 			TotalCount: strconv.FormatUint(uint64(len(openid2Records[user.OpenId])), 10), DerivedUser: user.Derived,
 			Months: periodTotals(records, 7), Years: periodTotals(records, 4),
 		}

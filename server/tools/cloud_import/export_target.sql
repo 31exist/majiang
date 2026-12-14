@@ -8,7 +8,7 @@ SELECT JSON_OBJECT(
     SELECT JSON_ARRAYAGG(JSON_OBJECT(
       'id', CAST(id AS CHAR),
       'open_id', CAST(open_id AS CHAR CHARACTER SET utf8mb4),
-      'win_lose_hash', win_lose_hash,
+      'win_loss_hash', win_loss_hash,
       'create_at', DATE_FORMAT(create_at, '%Y-%m-%d %H:%i:%s.%f'),
       'update_at', DATE_FORMAT(update_at, '%Y-%m-%d %H:%i:%s.%f')
     )) FROM `user`

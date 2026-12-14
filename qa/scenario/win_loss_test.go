@@ -230,7 +230,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 		raw := digest("2025-12-31|321\n2026-01-02|-200\n")
-		if _, err := pool.Exec("UPDATE `user` SET win_lose_hash = ? WHERE id = ?", raw, a.Uid); err != nil {
+		if _, err := pool.Exec("UPDATE `user` SET win_loss_hash = ? WHERE id = ?", raw, a.Uid); err != nil {
 			t.Fatal(err)
 		}
 		list := snapshot(t, a.Token)
@@ -257,7 +257,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 		canceled := false
 		name := "qa_cancel_after_hash"
 		if err := database.Callback().Update().After("gorm:update").Register(name, func(tx *gorm.DB) {
-			if !canceled && tx.Error == nil && strings.Contains(tx.Statement.SQL.String(), "win_lose_hash") {
+			if !canceled && tx.Error == nil && strings.Contains(tx.Statement.SQL.String(), "win_loss_hash") {
 				canceled = true
 				cancel()
 			}
@@ -370,7 +370,7 @@ type wireEnvelope struct {
 }
 
 type wireStat struct {
-	Hash string `json:"win_lose_hash"`
+	Hash string `json:"win_loss_hash"`
 }
 
 type wireItem struct {
@@ -380,7 +380,7 @@ type wireItem struct {
 
 type wireList struct {
 	Items []wireItem `json:"items"`
-	Hash  *string    `json:"win_lose_hash"`
+	Hash  *string    `json:"win_loss_hash"`
 }
 
 type loginResult struct {

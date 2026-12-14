@@ -19,13 +19,13 @@ func TestReadCloudPreservesSignedAmountsIdentityTimesAndHistory(t *testing.T) {
 	for _, user := range data.Users {
 		users[user.OpenId] = user
 	}
-	if users["Case_OpenId"].WinLoseHash != "68e20c95708be86c7c255c23d23b4022c3a0fe714353166f8dabad9fd837cbb5" {
+	if users["Case_OpenId"].WinLossHash != "68e20c95708be86c7c255c23d23b4022c3a0fe714353166f8dabad9fd837cbb5" {
 		t.Fatal("必须按完整历史计算摘要", users["Case_OpenId"])
 	}
-	if users["case_OpenId"].WinLoseHash != "403be5b3c2a20ab4b58d012092041bdda4c53322008d19e5aa90e5f12bddedf4" {
+	if users["case_OpenId"].WinLossHash != "403be5b3c2a20ab4b58d012092041bdda4c53322008d19e5aa90e5f12bddedf4" {
 		t.Fatal("大小写身份或有效零元记录丢失")
 	}
-	if users["Empty_OpenId"].WinLoseHash != emptyLedgerHash {
+	if users["Empty_OpenId"].WinLossHash != emptyLedgerHash {
 		t.Fatal("空用户应保留")
 	}
 	if data.Records[0].PlayDate != "2024-02-29" || data.Records[0].Amount != 200 || data.Records[1].Amount != -90 || data.Records[2].Amount != 0 {
@@ -198,12 +198,12 @@ func TestDatasetHashIsStableAndDoesNotMutateCaller(t *testing.T) {
 
 func TestHashIsScalarAndStrict(t *testing.T) {
 	for _, raw := range []any{emptyLedgerHash, []byte(emptyLedgerHash)} {
-		if h, e := decodeWinLoseHash(raw); e != nil || h != emptyLedgerHash {
+		if h, e := decodeWinLossHash(raw); e != nil || h != emptyLedgerHash {
 			t.Fatal(h, e)
 		}
 	}
 	for _, raw := range []any{nil, 1, "", "BAD", strings.Repeat("F", 64), map[string]any{"hash": emptyLedgerHash}} {
-		if _, e := decodeWinLoseHash(raw); e == nil {
+		if _, e := decodeWinLossHash(raw); e == nil {
 			t.Fatal("非标量摘要未拒绝", raw)
 		}
 	}

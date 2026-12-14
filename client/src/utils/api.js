@@ -45,12 +45,12 @@ export async function apiGetRecordSnapshot() {
   const result = await request(ROOT + 'get_user_win_loss_list');
   const identity = owned(result);
   if (!Array.isArray(result.data?.items)) throw new Error('完整账目返回格式异常');
-  const hash = validateRecordHash(result.data.win_lose_hash);
+  const hash = validateRecordHash(result.data?.win_loss_hash);
   return { ...identity, hash, data: result.data.items.map(normalizeItem) };
 }
 export async function apiCheckRecordHash() {
   const result = await request(ROOT + 'get_user_win_loss_hash');
-  const identity = owned(result), hash = validateRecordHash(result.data?.win_lose_hash);
+  const identity = owned(result), hash = validateRecordHash(result.data?.win_loss_hash);
   return { ...identity, hash };
 }
 export async function apiGetRecord(date) {

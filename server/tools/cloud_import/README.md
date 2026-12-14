@@ -6,7 +6,7 @@
 
 users._openid映射user.open_id；records按OpenID关联新用户，date原日保存、amount/isWin合成正负整数，0元和更早历史保留。旧账本版本忽略。createdAt/updatedAt按Unix毫秒转换为北京时间DATETIME(3)，原时间不重写。
 
-新用户数据为`{open_id,win_lose_hash,create_at_ms,update_at_ms}`，摘要为64位小写SHA-256字符串；完整记录按日期升序，以`YYYY-MM-DD|整数金额\n`编码，最后一行也有换行，正数不写+，0元参与。空账本为空字符串的摘要。
+新用户数据为`{open_id,win_loss_hash,create_at_ms,update_at_ms}`，摘要为64位小写SHA-256字符串；完整记录按日期升序，以`YYYY-MM-DD|整数金额\n`编码，最后一行也有换行，正数不写+，0元参与。空账本为空字符串的摘要。
 
 计划格式标识只描述工具文件结构，不是账本版本。报告按用户/月/年核对条数、正负金额、摘要和时间，不输出明文OpenID；计划及导出为私密数据，输出文件0600且不覆盖已有文件。
 
@@ -38,7 +38,7 @@ go run ./tools/cloud_import \
 
 ## 独立核验
 
-目标导出格式包含users和records，用户字段为`{id,open_id,win_lose_hash,create_at,update_at}`，账目字段为`{uid,play_date,amount,create_at,update_at}`。ID可用规范十进制字符串，hash仅接受字符串。裸DATETIME按北京时间，原时刻和毫秒必须精确。
+目标导出格式包含users和records，用户字段为`{id,open_id,win_loss_hash,create_at,update_at}`，账目字段为`{uid,play_date,amount,create_at,update_at}`。ID可用规范十进制字符串，hash仅接受字符串。裸DATETIME按北京时间，原时刻和毫秒必须精确。
 
 按[export_target.sql](export_target.sql)只读导出为私有target.json，再执行：
 

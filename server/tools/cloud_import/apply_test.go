@@ -26,8 +26,8 @@ func TestImportTransactionWritesNewSchemaAndVerifiesBeforeCommit(t *testing.T) {
 	for index, user := range source.Users {
 		uid := int64(index + 1)
 		openid2Uid[user.OpenId] = uid
-		raw := user.WinLoseHash
-		mock.ExpectExec(regexp.QuoteMeta("INSERT INTO `user` (`open_id`,`win_lose_hash`,`create_at`,`update_at`) VALUES (?,?,?,?)")).WithArgs(user.OpenId, raw, "2025-01-01 08:00:00.123", "2025-01-01 08:00:00.456").WillReturnResult(sqlmock.NewResult(uid, 1))
+		raw := user.WinLossHash
+		mock.ExpectExec(regexp.QuoteMeta("INSERT INTO `user` (`open_id`,`win_loss_hash`,`create_at`,`update_at`) VALUES (?,?,?,?)")).WithArgs(user.OpenId, raw, "2025-01-01 08:00:00.123", "2025-01-01 08:00:00.456").WillReturnResult(sqlmock.NewResult(uid, 1))
 	}
 	for _, record := range source.Records {
 		mock.ExpectExec(regexp.QuoteMeta("INSERT INTO `user_win_loss` (`uid`,`play_date`,`amount`,`create_at`,`update_at`) VALUES (?,?,?,?,?)")).WithArgs(openid2Uid[record.OpenId], record.PlayDate, record.Amount, "2025-01-01 08:00:00.123", "2025-01-01 08:00:00.456").WillReturnResult(sqlmock.NewResult(1, 1))
@@ -132,20 +132,20 @@ func TestDatabaseExecutionConfirmationAndErrorsDoNotExposeDsn(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := cloudFixture(t)
-	source.Users[0].WinLoseHash = emptyLedgerHash
-	if err := ApplySource(context.Background(), source, "this-is-never-dialed", "majiang_import_test"); err == nil || !strings.Contains(err.Error(), "元数据") && !strings.Contains(err.Error(), "win_lose_hash") {
+	source.Users[0].WinLossHash = emptyLedgerHash
+	if err := ApplySource(context.Background(), source, "this-is-never-dialed", "majiang_import_test"); err == nil || !strings.Contains(err.Error(), "元数据") && !strings.Contains(err.Error(), "win_loss_hash") {
 		t.Fatal("无效计划应在连接前拒绝", err)
 	}
 }
 
 func expectReadback(t *testing.T, mock sqlmock.Sqlmock, source Dataset, openid2Uid map[string]int64) {
 	t.Helper()
-	users := sqlmock.NewRows([]string{"id", "open_id", "win_lose_hash", "create_at", "update_at"})
+	users := sqlmock.NewRows([]string{"id", "open_id", "win_loss_hash", "create_at", "update_at"})
 	for _, user := range source.Users {
-		raw := user.WinLoseHash
+		raw := user.WinLossHash
 		users.AddRow(openid2Uid[user.OpenId], []byte(user.OpenId), raw, time.UnixMilli(user.CreateAt).In(beijing), time.UnixMilli(user.UpdateAt).In(beijing))
 	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id,open_id,win_lose_hash,create_at,update_at FROM `user` ORDER BY id")).WillReturnRows(users)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT id,open_id,win_loss_hash,create_at,update_at FROM `user` ORDER BY id")).WillReturnRows(users)
 	records := sqlmock.NewRows([]string{"uid", "play_date", "amount", "create_at", "update_at"})
 	for _, record := range source.Records {
 		date, err := time.ParseInLocation("2006-01-02", record.PlayDate, beijing)

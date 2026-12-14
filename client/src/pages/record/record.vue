@@ -1,6 +1,6 @@
 <template>
   <view class="record-page">
-    <view class="page-intro"><text class="page-title">记一笔账</text><text class="page-caption">输赢记清楚，以后好回顾</text></view>
+    <view class="page-intro"><text class="page-title">记一笔账</text></view>
     <view class="date-card">
       <view class="date-label-row"><text>记账日期</text><text v-if="dateBadge" class="today-badge">{{ dateBadge }}</text></view>
       <picker mode="multiSelector" :range="datePicker.columns" :value="datePicker.value" :disabled="saving || saved" @tap="resetDatePicker" @columnchange="onDateColumnChange" @change="confirmDatePicker" @cancel="resetDatePicker">
@@ -37,14 +37,17 @@ import { addRecord, getRecord, today, formatDateCN } from '@/utils/storage.js';
 import { solarStrToLunar } from '@/utils/lunar.js';
 import { currentNavigationVersion } from '@/utils/app-session.js';
 import { buildDatePicker, MIN_RECORD_DATE } from '@/utils/date-picker.js';
+function daysBefore(date, currentDate) {
+  const [year, month, day] = currentDate.split('-').map(Number);
+  const [selectedYear, selectedMonth, selectedDay] = date.split('-').map(Number);
+  return (Date.UTC(year, month - 1, day) - Date.UTC(selectedYear, selectedMonth - 1, selectedDay)) / 86400000;
+}
 export default {
   data() { return { date: today(), todayDate: today(), datePicker: buildDatePicker(today(), today()), isWin: true, amount: '', isEdit: false, pageVisible: true, identityDirty: false, disposed: false, loading: true, loadError: false, saving: false, writePending: false, saved: false, requestId: 0, keys: ['1','2','3','4','5','6','7','8','9','清空','0','删除'] }; },
   computed: {
     dateBadge() {
-      const [year, month, day] = this.todayDate.split('-').map(Number);
-      const [selectedYear, selectedMonth, selectedDay] = this.date.split('-').map(Number);
-      const daysAgo = (Date.UTC(year, month - 1, day) - Date.UTC(selectedYear, selectedMonth - 1, selectedDay)) / 86400000;
-      return daysAgo === 0 ? '今天' : daysAgo === 1 ? '昨天' : daysAgo === 2 ? '前天' : '';
+      const daysAgo = daysBefore(this.date, this.todayDate);
+      return daysAgo === 0 ? '今天' : daysAgo === 1 ? '昨天' : daysAgo === 2 ? '前天' : Number.isInteger(daysAgo) && daysAgo > 2 ? `${daysAgo}天前` : '';
     },
     dateCN() { const [year] = this.date.split('-'); return year + '年' + formatDateCN(this.date); },
     dateLunar() { return solarStrToLunar(this.date); },
@@ -130,10 +133,8 @@ export default {
       }
     },
     oldDateMessage(date) {
-      const [year, month, day] = today().split('-').map(Number);
-      const cutoffDate = new Date(year, month - 1, day - 3);
-      const cutoff = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, '0')}-${String(cutoffDate.getDate()).padStart(2, '0')}`;
-      return date < cutoff ? '您选择的日期是3天前的，确认保存吗？' : '';
+      const daysAgo = daysBefore(date, today());
+      return daysAgo > 3 ? `您选择的日期是${daysAgo}天前，确认保存吗？` : '';
     },
     confirmOldDate(date) {
       const content = this.oldDateMessage(date);
@@ -163,7 +164,7 @@ export default {
           uni.setStorageSync('calendar_target_month', date);
         } catch (_) { /* save already succeeded */ }
         uni.showToast({ title: '记好了', icon: 'success' });
-        // Return to the calendar with the saved month selected; duplicate saves stay disabled.
+        // 保存成功后传递完整日期，供日历定位月份并突出刚保存的日期。
         uni.switchTab({ url: '/pages/calendar/calendar', fail: () => { this.saved = false; uni.showToast({ title: '已保存，请返回日历查看', icon: 'none' }); } });
       } catch (e) {
         console.warn('[record] addRecord failed:', e);
@@ -176,26 +177,25 @@ export default {
 </script>
 
 <style scoped>
-.record-page { box-sizing: border-box; min-height: 100vh; padding: 18rpx 36rpx; padding-bottom: calc(30rpx + env(safe-area-inset-bottom)); background: var(--color-background); color: var(--color-text); }
+.record-page { box-sizing: border-box; min-height: 100vh; padding: 24rpx 36rpx; padding-bottom: calc(30rpx + env(safe-area-inset-bottom)); background: var(--color-background); color: var(--color-text); }
 button::after { border: 0; }
-.page-intro { margin: 0 4rpx 18rpx; }
+.page-intro { margin: 0 4rpx 24rpx; }
 .page-title { display: block; font-size: var(--font-page-title); line-height: 1.35; font-weight: 700; }
-.page-caption { display: block; color: var(--color-text-meta); font-size: 30rpx; margin-top: 8rpx; }
 .date-card { border: 2rpx solid var(--color-border); background: var(--color-surface); border-radius: var(--radius-card); padding: 18rpx 24rpx; }
 .date-label-row { display: flex; align-items: center; gap: 14rpx; color: var(--color-text-meta); font-size: var(--font-caption); }
-.today-badge { background: #fff0d7; color: #9b6335; border-radius: 16rpx; padding: 2rpx 12rpx; font-size: var(--font-caption); line-height: 1.4; }
+.today-badge { background: #fcf0f0; color: #ba352e; font-weight: 500; border-radius: 16rpx; padding: 2rpx 12rpx; font-size: var(--font-caption); line-height: 1.4; }
 .date-picker { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 10rpx; }
 .date-inline { display: flex; align-items: center; flex-wrap: wrap; column-gap: 14rpx; row-gap: 4rpx; min-width: 0; }
 .date-main { font-size: var(--font-field); font-weight: 600; line-height: 1.5; white-space: nowrap; }
-.date-divider { width: 2rpx; height: 28rpx; background: #eed9c9; flex-shrink: 0; }
+.date-divider { width: 2rpx; height: 28rpx; background: #e6e9ed; flex-shrink: 0; }
 .date-lunar { font-size: var(--font-caption); color: var(--color-text-meta); white-space: nowrap; }
-.date-chevron { flex-shrink: 0; font-size: 48rpx; color: #b17955; }
-.retry-button { margin: 0; padding: 4rpx 24rpx; min-height: 56rpx; line-height: 48rpx; background: #fae5d8; color: #ae3028; font-size: var(--font-caption); border-radius: 16rpx; }
+.date-chevron { flex-shrink: 0; font-size: 48rpx; color: #626b77; }
+.retry-button { margin: 0; padding: 4rpx 24rpx; min-height: 56rpx; line-height: 48rpx; background: #fcf0f0; color: #b63530; font-size: var(--font-caption); border-radius: 16rpx; }
 .entry-card { box-shadow: var(--shadow-card); background: var(--color-surface); border: 2rpx solid var(--color-border); border-radius: var(--radius-card); padding: 20rpx 24rpx 18rpx; margin-top: 18rpx; text-align: center; }
 .result-toggle { display: flex; gap: 16rpx; }
-.result-choice { min-height: 44px; flex: 1; margin: 0; padding: 14rpx 0; border: 2rpx solid #eedfd2; border-radius: var(--radius-control); transition: background-color .12s, border-color .12s; color: #87776d; background: #faf4ed; line-height: 1.6; font-size: 38rpx; font-weight: 600; }
-.result-choice.choice-win { background: #fff1ed; color: var(--color-win); border-color: #dfa69e; }
-.result-choice.choice-loss { background: #eef5eb; color: var(--color-loss); border-color: #a2bf9c; }
+.result-choice { min-height: 44px; flex: 1; margin: 0; padding: 14rpx 0; border: 2rpx solid #e6e9ed; border-radius: var(--radius-control); transition: background-color .12s, border-color .12s; color: #62676e; background: #f4f5f6; line-height: 1.6; font-size: 38rpx; font-weight: 600; }
+.result-choice.choice-win { background: #fcf0f0; color: var(--color-win); border-color: #d9928e; }
+.result-choice.choice-loss { background: #edf5f1; color: var(--color-loss); border-color: #95b7a7; }
 .result-choice[disabled] { opacity: 1; }
 .choice-check { font-size: 30rpx; }
 .amount-row { position: relative; box-sizing: border-box; font-size: 90rpx; min-height: calc(1.18em + 34rpx); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; padding: 22rpx 0 12rpx; }
@@ -209,16 +209,16 @@ button::after { border: 0; }
 .entry-note { min-height: 3em; display: block; color: var(--color-text-meta); font-size: var(--font-caption); line-height: 1.5; }
 .keypad { display: flex; flex-wrap: wrap; margin: 12rpx -6rpx -6rpx; }
 .key-hit-area { box-sizing: border-box; width: 33.333333%; padding: 6rpx; }
-.number-key { box-sizing: border-box; width: 100%; height: 128rpx; display: flex; align-items: center; justify-content: center; line-height: 1.2; margin: 0; padding: 0; background: var(--color-surface); border: 2rpx solid var(--color-border); border-radius: var(--radius-control); transition: background-color .1s; box-shadow: 0 3rpx 0 rgba(134,91,57,.055); font-variant-numeric: tabular-nums; font-size: 56rpx; font-weight: 600; color: #503a2f; }
+.number-key { box-sizing: border-box; width: 100%; height: 128rpx; display: flex; align-items: center; justify-content: center; line-height: 1.2; margin: 0; padding: 0; background: var(--color-surface); border: 2rpx solid var(--color-border); border-radius: var(--radius-control); transition: background-color .1s; box-shadow: 0 3rpx 0 rgba(25,35,50,.045); font-variant-numeric: tabular-nums; font-size: 56rpx; font-weight: 600; color: #25282d; }
 .number-key[disabled] { background: var(--color-disabled-background); color: var(--color-disabled-text); }
-.text-key { background: #f8e9d9; color: #8a6246; font-size: 36rpx; font-weight: 400; }
+.text-key { background: #f1f3f5; color: #454b53; font-size: 36rpx; font-weight: 500; }
 .key-pressed { background: var(--color-pressed); }
-.save-button { box-sizing: border-box; width: 100%; min-height: 104rpx; margin: 18rpx 0 0; padding: 20rpx; background: var(--color-brand); color: #fff5dc; border: 2rpx solid #bd382e; box-shadow: 0 8rpx 20rpx rgba(153,49,35,.12); transition: background-color .12s; border-radius: 28rpx; font-size: var(--font-action); font-weight: 700; line-height: 1.5; }
-.save-button[disabled] { border-color: #e4cbbb; box-shadow: none; background: var(--color-disabled-background); color: var(--color-disabled-text); }
+.save-button { box-sizing: border-box; width: 100%; min-height: 104rpx; margin: 18rpx 0 0; padding: 20rpx; background: var(--color-brand); color: #ffffff; border: 2rpx solid #bd382e; box-shadow: 0 8rpx 20rpx rgba(153,49,35,.12); transition: background-color .12s; border-radius: 28rpx; font-size: var(--font-action); font-weight: 700; line-height: 1.5; }
+.save-button[disabled] { border-color: #e6e9ed; box-shadow: none; background: var(--color-disabled-background); color: var(--color-disabled-text); }
 .save-pressed { background: var(--color-brand-pressed); }
-.saving-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(57,42,36,.18); }
-.saving-panel { box-sizing: border-box; min-width: 280rpx; max-width: calc(100% - 80rpx); padding: 40rpx; display: flex; flex-direction: column; align-items: center; gap: 28rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 12rpx 40rpx rgba(57,42,36,.14); }
-.saving-spinner { box-sizing: border-box; width: 64rpx; height: 64rpx; border: 6rpx solid #eac8b8; border-top-color: var(--color-brand); border-right-color: #d87560; border-radius: 50%; animation: query-spin .95s linear infinite; }
+.saving-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(24,30,39,.18); }
+.saving-panel { box-sizing: border-box; min-width: 280rpx; max-width: calc(100% - 80rpx); padding: 40rpx; display: flex; flex-direction: column; align-items: center; gap: 28rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 12rpx 40rpx rgba(24,30,39,.14); }
+.saving-spinner { box-sizing: border-box; width: 64rpx; height: 64rpx; border: 6rpx solid #dce0e5; border-top-color: var(--color-brand); border-right-color: #929ba7; border-radius: 50%; animation: query-spin .95s linear infinite; }
 .saving-title { color: var(--color-text); font-size: var(--font-field); font-weight: 600; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .saving-spinner { animation: none; } }
 @media screen and (max-width: 360px) {
@@ -227,8 +227,8 @@ button::after { border: 0; }
   .date-main { font-size: var(--font-body); }
 }
 .amount-status { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx; background: rgba(255,255,255,.95); border-radius: 16rpx; }
-.query-icon { display: flex; align-items: center; justify-content: center; width: 54rpx; height: 54rpx; border-radius: 50%; background: #fae9df; }
-.query-spinner { box-sizing: border-box; width: 30rpx; height: 30rpx; border: 3rpx solid #eac8b8; border-top-color: var(--color-brand); border-right-color: #d87560; border-radius: 50%; animation: query-spin .95s linear infinite; }
-.query-title { font-size: var(--font-caption); line-height: 1.5; color: #a64135; }
+.query-icon { display: flex; align-items: center; justify-content: center; width: 54rpx; height: 54rpx; border-radius: 50%; background: #f2f3f5; }
+.query-spinner { box-sizing: border-box; width: 30rpx; height: 30rpx; border: 3rpx solid #dce0e5; border-top-color: var(--color-brand); border-right-color: #929ba7; border-radius: 50%; animation: query-spin .95s linear infinite; }
+.query-title { font-size: var(--font-caption); line-height: 1.5; color: #454b53; }
 @keyframes query-spin { to { transform: rotate(360deg); } }
 </style>

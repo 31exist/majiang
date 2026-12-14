@@ -70,7 +70,7 @@ func (s *UserAuthService) WechatLogin(ctx context.Context, req WechatLoginReq) (
 			return queryErr
 		}
 		if account == nil {
-			account = &model.User{OpenId: openId, WinLoseHash: model.EmptyWinLossHash}
+			account = &model.User{OpenId: openId, WinLossHash: model.EmptyWinLossHash}
 			if createErr := userDao.Create(txCtx, account); createErr != nil {
 				var duplicate *mysqlDriver.MySQLError
 				accountRace = errors.As(createErr, &duplicate) && duplicate.Number == 1062

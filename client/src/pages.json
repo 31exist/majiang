@@ -5,9 +5,9 @@
       "style": {
         "navigationBarTitleText": "",
         "enablePullDownRefresh": true,
-        "backgroundColor": "#FFF7EE",
+        "backgroundColor": "#FFFFFF",
         "navigationBarTextStyle": "black",
-        "navigationBarBackgroundColor": "#FFF7EE",
+        "navigationBarBackgroundColor": "#FFFFFF",
         "backgroundTextStyle": "dark"
       }
     },
@@ -16,19 +16,20 @@
       "style": {
         "navigationBarTitleText": "",
         "navigationBarTextStyle": "black",
-        "navigationBarBackgroundColor": "#FFF7EE",
-        "backgroundColor": "#FFF7EE"
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "backgroundColor": "#FFFFFF"
       }
     },
     {
       "path": "pages/calendar/calendar",
       "style": {
         "navigationBarTitleText": "",
-        "backgroundColor": "#FFF7EE",
+        "backgroundColor": "#FFFFFF",
         "disableScroll": false,
         "navigationBarTextStyle": "black",
-        "navigationBarBackgroundColor": "#FFF7EE",
-        "enablePullDownRefresh": true
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "enablePullDownRefresh": true,
+        "navigationStyle": "custom"
       }
     },
     {
@@ -36,23 +37,24 @@
       "style": {
         "navigationBarTitleText": "",
         "navigationBarTextStyle": "black",
-        "navigationBarBackgroundColor": "#FFF7EE",
-        "backgroundColor": "#FFF7EE",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "backgroundColor": "#FFFFFF",
         "enablePullDownRefresh": true,
-        "onReachBottomDistance": 50
+        "onReachBottomDistance": 50,
+        "navigationStyle": "custom"
       }
     }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "",
-    "navigationBarBackgroundColor": "#FFF7EE",
-    "backgroundColor": "#FFF7EE"
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#FFFFFF"
   },
   "tabBar": {
-    "color": "#76665F",
+    "color": "#62676E",
     "selectedColor": "#C9362E",
-    "backgroundColor": "#FFFCF7",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "fontSize": "18px",
     "list": [

@@ -10,7 +10,7 @@
 | records._openid | 按OpenID映射user.id，写入user_win_loss.uid |
 | records.date | DATE原日保存到play_date |
 | records.amount / isWin | 带正负整数amount，真实0元保留 |
-| 全部真实账目 | 计算user.win_lose_hash，64位小写SHA-256字符串 |
+| 全部真实账目 | 计算user.win_loss_hash，64位小写SHA-256字符串 |
 | createdAt / updatedAt | Unix毫秒精确转换为北京时间DATETIME(3) |
 
 旧账本版本忽略，不迁移到新表。全部合法历史保留，UI的2026下限不用于过滤迁移。保持同一个小程序AppID，不能复制雀力桌的真实身份、配置或数据。会话不从旧云开发迁移。

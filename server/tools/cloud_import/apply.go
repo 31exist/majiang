@@ -90,7 +90,7 @@ func importTransaction(ctx context.Context, tx *sql.Tx, source Dataset) error {
 	}
 	openid2Uid := make(map[string]int64)
 	for index, user := range source.Users {
-		result, err := tx.ExecContext(ctx, "INSERT INTO `user` (`open_id`,`win_lose_hash`,`create_at`,`update_at`) VALUES (?,?,?,?)", user.OpenId, user.WinLoseHash, formatTimestamp(user.CreateAt), formatTimestamp(user.UpdateAt))
+		result, err := tx.ExecContext(ctx, "INSERT INTO `user` (`open_id`,`win_loss_hash`,`create_at`,`update_at`) VALUES (?,?,?,?)", user.OpenId, user.WinLossHash, formatTimestamp(user.CreateAt), formatTimestamp(user.UpdateAt))
 		if err != nil {
 			return fmt.Errorf("写入第%d个用户失败；事务回滚，不执行覆盖写入", index+1)
 		}
@@ -133,7 +133,7 @@ func readCommittedDataset(ctx context.Context, database *sql.DB, appId string) (
 }
 func readTransaction(ctx context.Context, tx *sql.Tx, appId string) (Dataset, error) {
 	result := Dataset{PlanVersion: planVersion, AppId: appId, Users: make([]ImportUser, 0), Records: make([]ImportRecord, 0)}
-	rows, err := tx.QueryContext(ctx, "SELECT id,open_id,win_lose_hash,create_at,update_at FROM `user` ORDER BY id")
+	rows, err := tx.QueryContext(ctx, "SELECT id,open_id,win_loss_hash,create_at,update_at FROM `user` ORDER BY id")
 	if err != nil {
 		return Dataset{}, fmt.Errorf("回读用户失败")
 	}
@@ -147,7 +147,7 @@ func readTransaction(ctx context.Context, tx *sql.Tx, appId string) (Dataset, er
 			rows.Close()
 			return Dataset{}, fmt.Errorf("回读用户格式异常")
 		}
-		user.WinLoseHash, err = decodeWinLoseHash(raw)
+		user.WinLossHash, err = decodeWinLossHash(raw)
 		if err != nil || uid == 0 || uid2Openid[uid] != "" {
 			rows.Close()
 			return Dataset{}, fmt.Errorf("回读用户元数据或身份异常")

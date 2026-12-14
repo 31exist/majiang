@@ -16,7 +16,7 @@ type GetUserWinLossListHttpReq struct {
 
 type GetUserWinLossListHttpResp struct {
 	Items       []service.UserWinLossItem `json:"items"`
-	WinLoseHash *string                   `json:"win_lose_hash,omitempty"`
+	WinLossHash *string                   `json:"win_loss_hash,omitempty"`
 }
 
 func GetUserWinLossList(ctx context.Context, req GetUserWinLossListHttpReq) (GetUserWinLossListHttpResp, error) {
@@ -26,5 +26,5 @@ func GetUserWinLossList(ctx context.Context, req GetUserWinLossListHttpReq) (Get
 	}
 	listReq := service.GetUserWinLossListReq{Uid: uid, StartDate: req.StartDate, EndDate: req.EndDate}
 	response, err := service.NewUserWinLossService().GetUserWinLossList(ctx, listReq)
-	return GetUserWinLossListHttpResp{Items: response.Items, WinLoseHash: response.WinLoseHash}, adaptUserWinLossError(ctx, err)
+	return GetUserWinLossListHttpResp{Items: response.Items, WinLossHash: response.WinLossHash}, adaptUserWinLossError(ctx, err)
 }

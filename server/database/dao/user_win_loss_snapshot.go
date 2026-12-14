@@ -12,7 +12,7 @@ import (
 type UserWinLossSnapshotDao struct{}
 
 type UserWinLossSnapshot struct {
-	WinLoseHash string
+	WinLossHash string
 	Records     []model.UserWinLoss
 }
 
@@ -27,7 +27,7 @@ func (snapshotDao *UserWinLossSnapshotDao) QueryByUid(ctx context.Context, uid u
 	if err != nil {
 		return nil, err
 	}
-	rows, err := database.Raw("SELECT u.win_lose_hash, r.id, r.play_date, r.amount, r.update_at "+
+	rows, err := database.Raw("SELECT u.win_loss_hash, r.id, r.play_date, r.amount, r.update_at "+
 		"FROM `user` AS u LEFT JOIN user_win_loss AS r ON r.uid = u.id "+
 		"WHERE u.id = ? ORDER BY r.play_date ASC", uid).Rows()
 	if err != nil {
@@ -45,7 +45,7 @@ func (snapshotDao *UserWinLossSnapshotDao) QueryByUid(ctx context.Context, uid u
 			return nil, err
 		}
 		if snapshot == nil {
-			snapshot = &UserWinLossSnapshot{WinLoseHash: hash, Records: make([]model.UserWinLoss, 0)}
+			snapshot = &UserWinLossSnapshot{WinLossHash: hash, Records: make([]model.UserWinLoss, 0)}
 		}
 		// LEFT JOIN的空账本仍有用户行；实际0元记录由非空id区分。
 		if id == nil {

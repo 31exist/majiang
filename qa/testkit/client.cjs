@@ -35,11 +35,11 @@ function backend(rows = [], now) {
     if (!uid) return { statusCode: 401, data: { code: 10002, message: '登录已失效', data: null } };
     const mine = state.rows.filter(row => row.owner === uid);
     switch (parsed.pathname) {
-      case '/api/user_win_loss/get_user_win_loss_hash': return ok({win_lose_hash:state.stat(uid).hash});
+      case '/api/user_win_loss/get_user_win_loss_hash': return ok({win_loss_hash:state.stat(uid).hash});
       case '/api/user_win_loss/get_user_win_loss_list': {
         const start = parsed.searchParams.get('start_date'), end = parsed.searchParams.get('end_date');
         if (start !== null || end !== null) return ok({ items: mine.filter(row => row.date >= start && row.date <= end).sort((a, b) => a.date.localeCompare(b.date)).map(wireRecord) });
-        return ok({ items: mine.slice().sort((a, b) => a.date.localeCompare(b.date)).map(wireRecord), win_lose_hash: state.stat(uid).hash });
+        return ok({ items: mine.slice().sort((a, b) => a.date.localeCompare(b.date)).map(wireRecord), win_loss_hash: state.stat(uid).hash });
       }
       case '/api/user_win_loss/save_user_win_loss': {
         const { play_date: date, amount } = request.data;

@@ -32,7 +32,7 @@ func ReadMysqlExport(path string, now time.Time) (Dataset, error) {
 		if uid2Openid[uid] != "" || openidSet[openid] {
 			return Dataset{}, fmt.Errorf("目标users存在重复ID或重复微信身份")
 		}
-		hash, err := decodeWinLoseHash(row["win_lose_hash"])
+		hash, err := decodeWinLossHash(row["win_loss_hash"])
 		if err != nil {
 			return Dataset{}, err
 		}
@@ -42,7 +42,7 @@ func ReadMysqlExport(path string, now time.Time) (Dataset, error) {
 		}
 		uid2Openid[uid] = openid
 		openidSet[openid] = true
-		data.Users = append(data.Users, ImportUser{OpenId: openid, WinLoseHash: hash, CreateAt: created, UpdateAt: updated})
+		data.Users = append(data.Users, ImportUser{OpenId: openid, WinLossHash: hash, CreateAt: created, UpdateAt: updated})
 	}
 	ownerDateSet := make(map[string]bool)
 	for _, row := range recordRows {

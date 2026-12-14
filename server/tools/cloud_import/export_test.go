@@ -30,10 +30,10 @@ func TestMysqlExportRejectsCorruptionOrComparisonMismatch(t *testing.T) {
 		{"金额符号", func(export map[string]any) { export["records"].([]map[string]any)[1]["amount"] = 90 }},
 		{"丢失零元", func(export map[string]any) { export["records"] = export["records"].([]map[string]any)[:2] }},
 		{"元数据摘要", func(export map[string]any) {
-			export["users"].([]map[string]any)[0]["win_lose_hash"] = emptyLedgerHash
+			export["users"].([]map[string]any)[0]["win_loss_hash"] = emptyLedgerHash
 		}},
 		{"元数据摘要", func(export map[string]any) {
-			export["users"].([]map[string]any)[0]["win_lose_hash"] = emptyLedgerHash
+			export["users"].([]map[string]any)[0]["win_loss_hash"] = emptyLedgerHash
 		}},
 		{"重复日期", func(export map[string]any) {
 			records := export["records"].([]map[string]any)
@@ -66,7 +66,7 @@ func TestMysqlExportRejectsCorruptionOrComparisonMismatch(t *testing.T) {
 
 func TestMysqlExportRejectsObjectHash(t *testing.T) {
 	export := mysqlExportFixture()
-	export["users"].([]map[string]any)[0]["win_lose_hash"] = map[string]any{"hash": emptyLedgerHash}
+	export["users"].([]map[string]any)[0]["win_loss_hash"] = map[string]any{"hash": emptyLedgerHash}
 	if _, err := ReadMysqlExport(writeMysqlExport(t, export), fixtureNow()); err == nil {
 		t.Fatal("摘要不能是JSON对象")
 	}
@@ -75,9 +75,9 @@ func TestMysqlExportRejectsObjectHash(t *testing.T) {
 func mysqlExportFixture() map[string]any {
 	return map[string]any{
 		"users": []map[string]any{
-			{"id": "9007199254740993", "open_id": "Case_OpenId", "win_lose_hash": "68e20c95708be86c7c255c23d23b4022c3a0fe714353166f8dabad9fd837cbb5", "create_at": "2025-01-01 08:00:00.123", "update_at": "2025-01-01 08:00:00.456"},
-			{"id": "9007199254740994", "open_id": "case_OpenId", "win_lose_hash": "403be5b3c2a20ab4b58d012092041bdda4c53322008d19e5aa90e5f12bddedf4", "create_at": "2025-01-01T00:00:00.123Z", "update_at": "2025-01-01T08:00:00.456+08:00"},
-			{"id": "9007199254740995", "open_id": "Empty_OpenId", "win_lose_hash": emptyLedgerHash, "create_at": "2025-01-01 08:00:00.123", "update_at": "2025-01-01 08:00:00.456"},
+			{"id": "9007199254740993", "open_id": "Case_OpenId", "win_loss_hash": "68e20c95708be86c7c255c23d23b4022c3a0fe714353166f8dabad9fd837cbb5", "create_at": "2025-01-01 08:00:00.123", "update_at": "2025-01-01 08:00:00.456"},
+			{"id": "9007199254740994", "open_id": "case_OpenId", "win_loss_hash": "403be5b3c2a20ab4b58d012092041bdda4c53322008d19e5aa90e5f12bddedf4", "create_at": "2025-01-01T00:00:00.123Z", "update_at": "2025-01-01T08:00:00.456+08:00"},
+			{"id": "9007199254740995", "open_id": "Empty_OpenId", "win_loss_hash": emptyLedgerHash, "create_at": "2025-01-01 08:00:00.123", "update_at": "2025-01-01 08:00:00.456"},
 		},
 		"records": []map[string]any{
 			{"uid": "9007199254740993", "play_date": "2024-02-29", "amount": 200, "create_at": "2025-01-01 08:00:00.123", "update_at": "2025-01-01 08:00:00.456"},

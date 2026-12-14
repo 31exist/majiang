@@ -34,11 +34,11 @@ exports.createFixture = async function ({ storage = new Map(), now = Date.parse(
         const uid = tokens.get((request.header.Authorization || '').replace(/^Bearer /, ''));
         if (!uid) return { statusCode: 401, data: { code: 40100, message: '会话已失效', data: null } };
         const entry = account(uid), url = new URL(request.path, 'https://fixture.invalid');
-        if (url.pathname.endsWith('/get_user_win_loss_hash')) return ok({win_lose_hash:stat(entry).hash});
+        if (url.pathname.endsWith('/get_user_win_loss_hash')) return ok({win_loss_hash:stat(entry).hash});
         if (url.pathname.endsWith('/get_user_win_loss_list')) {
           const start = url.searchParams.get('start_date'), end = url.searchParams.get('end_date');
           const rows = entry.records.filter(row => !start || row.play_date >= start && row.play_date <= end);
-          return ok({ items: rows.slice().sort((a, b) => a.play_date.localeCompare(b.play_date)).map(wire), ...(!start ? { win_lose_hash: stat(entry).hash } : {}) });
+          return ok({ items: rows.slice().sort((a, b) => a.play_date.localeCompare(b.play_date)).map(wire), ...(!start ? { win_loss_hash: stat(entry).hash } : {}) });
         }
         if (url.pathname.endsWith('/save_user_win_loss')) {
           const { play_date, amount } = request.data;
