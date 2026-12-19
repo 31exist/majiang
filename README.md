@@ -1,6 +1,6 @@
 # 打完麻将记个账 · majiang
 
-面向中老年用户的微信麻将输赢记账小程序。工程采用 **uni-app Vue3 + Go/Gin + GORM/MySQL 8 + 微信云托管**，工程组织、登录会话及缓存机制参考雀力桌。
+面向中老年用户的微信麻将输赢记账小程序。工程采用 **微信原生小程序（TypeScript、WXML、WXSS）+ Go/Gin + GORM/MySQL 8 + 微信云托管**，工程组织、登录会话及缓存机制参考雀力桌。
 
 本仓库仅维护当前新工程，主分支为 `main`。旧微信云开发实现停止维护，源码历史保留在 Git 提交中；旧线上服务不随代码替换而修改。正式工作目录为 `/Users/jiaobao/Documents/vibecoding/majiang`。
 
@@ -8,7 +8,7 @@
 
 | 目录/文档 | 内容 |
 |---|---|
-| [client/](client/) | 小程序前端，源码在src，保留现有四个页面与视觉样式 |
+| [微信原生前端](client/README.md) | 页面与业务模块、构建、预览、验收和上传 |
 | [server/](server/) | Go后端、逐表DDL、Dockerfile及离线迁移工具 |
 | [qa/](qa/README.md) | 跨模块及真实本机HTTP/MySQL场景 |
 | [数据库设计](docs/database.md) | 三张表、字段、索引、时间及事务 |
@@ -36,18 +36,19 @@ cd server
 make run
 ```
 
-前端参照client/.env.development.example或.env.production.example填写对应私有配置。
+前端使用 Node.js 22。构建完成后在微信开发者工具中导入 `client/`，再次构建使用新的候选目录。
 
 ```sh
 cd client
-npm ci --cache .local-data/npm-cache
-npm run dev:h5
-# 配好云托管环境和服务后：
-npm run dev:mp-weixin
-npm run build:mp-weixin
+npm ci
+npm run type-check
+candidate=".local-data/candidates/dev-$(date +%Y%m%d-%H%M%S)"
+npm run build -- --target dev --out "$candidate"
+npm run verify -- "$candidate"
+npm run preview:dev -- "$candidate"
 ```
 
-发布小程序的编译目录为client/dist/build/mp-weixin。AppSecret与数据库凭据只留后端，不能进入VITE_变量或前端产物。H5编译用于本地检查，不提供伪造微信账号或开发免登录。
+开发版和正式版指向同一云托管服务，手动记账会写入真实账号。隔离测试与上传流程见[前端说明](client/README.md)。
 
 ## 检查
 
@@ -62,4 +63,4 @@ make -C qa integration
 
 [QA说明](qa/README.md)区分合成HTTP替身、真实本机MySQL、编译和手机真机范围；测试不连接生产库。真实迁移使用旧环境完整users/records导出，按[迁移工具说明](server/tools/cloud_import/README.md)离线审阅，再在最终停止写入后重新导出、导入并独立逐条对账；预备导出及本地合成测试不能代替最终迁移验收。
 
-工程默认只做本地修改，不自动操作Git/GitHub、生产数据库或云端部署。
+前端检查通过后按约定上传微信开发版。提交审核、正式发布、后端部署和生产数据操作分别确认。

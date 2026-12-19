@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../src');
 const projectRoot = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const theme = read('styles/theme.css');
-const tokens = Object.fromEntries([...theme.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
-const pages = ['pages/index/index.vue', 'pages/calendar/calendar.vue', 'pages/record/record.vue', 'pages/calendar-overview/calendar-overview.vue'];
+
+const tokens = JSON.parse(read('config/ui-tokens.json'));
+const pages = ['pages/index/index.wxss', 'pages/calendar/calendar.wxss', 'pages/record/record.wxss', 'pages/calendar-overview/calendar-overview.wxss'];
 function luminance(hex) {
   const values = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return values.reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
@@ -42,7 +42,7 @@ for (const file of pages) {
   for (const match of source.matchAll(/var\(--([\w-]+)\)/g)) assert.ok(tokens[match[1]], `${file} undefined token ${match[1]}`);
   for (const token of ['color-background', 'color-text', 'color-win', 'color-loss']) assert.ok(source.includes(`var(--${token})`), `${file} missing shared ${token}`);
 }
-assert.match(read('App.vue'), /@import '\.\/styles\/theme\.css'/);
+assert.match(read('app.wxss'), /@import '\.\/styles\/theme\.wxss'/);
 assert.match(read(pages[0]), /\.section-heading\s*\{[^}]*min-height: 44px/);
 assert.doesNotMatch(read(pages[0]), /\.stats-status\s*\{[^}]*(?:position: absolute|inset:|background:)/);
 assert.match(read(pages[1]), /\.calendar-loading-mask\s*\{[^}]*position: absolute/);
@@ -50,7 +50,7 @@ assert.match(read(pages[2]), /\.amount-status\s*\{[^}]*position: absolute/);
 assert.match(read(pages[2]), /\.amount-row\s*\{[^}]*min-height: calc\(1\.18em \+ 34rpx\)/);
 assert.match(read(pages[2]), /\.number-key\s*\{[^}]*height: 128rpx/);
 const references = new Set();
-for (const file of [...pages, 'pages.json', 'utils/share.js']) {
+for (const file of [...pages, ...pages.map(page=>page.replace('.wxss','.wxml')), 'app.json', 'shared/share.ts']) {
   for (const match of read(file).matchAll(/\/?static\/[\w./-]+\.(?:png|jpg|svg|webp)/g)) references.add(match[0].replace(/^\//, ''));
 }
 for (const file of references) assert.ok(fs.existsSync(path.join(root, file)), `missing resource ${file}`);
@@ -65,7 +65,7 @@ function collectAssets(directory) {
 collectAssets('static');
 assert.deepEqual(new Set(assets), references, 'unreferenced or missing static resources');
 // Inspect the embedded font itself: renamed labels must not silently fall back to a different font.
-const fontCSS = read('styles/tag-font.css');
+const fontCSS = read('styles/tag-font.wxss');
 const fontData = fontCSS.match(/data:font\/woff;base64,([^"\)]+)/);
 assert.ok(fontData, 'missing embedded label font');
 const woff = Buffer.from(fontData[1], 'base64');
@@ -98,7 +98,8 @@ for (let i = 0; i < cmap.readUInt16BE(2); i++) {
     }
   }
 }
-const labels = [...read('utils/stats-range.js').matchAll(/name: '([^']+)'/g)].map(match => match[1]);
+const labels = [...read('features/home/stats-range.ts').matchAll(/name: '([^']+)'/g)].map(match => match[1]);
+assert.ok(labels.length >= 8, 'missing home labels');
 for (const character of new Set(labels.join('') + '0123456789年月日起')) {
   assert.ok(glyphs.has(character.codePointAt(0)), `label font missing "${character}"; regenerate scripts/subset-tag-font.py`);
 }

@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('font', type=pathlib.Path)
 parser.add_argument('license', type=pathlib.Path)
 args = parser.parse_args()
-labels = re.findall(r"name: '([^']+)'", (root / 'utils/stats-range.js').read_text())
+labels = re.findall(r"name: '([^']+)'", (root / 'features/home/stats-range.ts').read_text())
 chars = ''.join(sorted(set(''.join(labels) + '0123456789年月日起 -')))
 font = TTFont(args.font)
 missing = set(map(ord, chars)) - set(font.getBestCmap())
@@ -40,6 +40,6 @@ css = ('/* LXGW WenKai Medium v1.530, OFL-1.1; renamed character subset.\n'
        ' */\n@font-face {\n  font-family: "MahjongTagKai";\n  font-style: normal;\n'
        '  font-weight: 500;\n  font-display: swap;\n'
        f'  src: url("data:font/woff;base64,{encoded}") format("woff");\n}}\n')
-(root / 'styles/tag-font.css').write_text(css)
+(root / 'styles/tag-font.wxss').write_text(css)
 (root / 'styles/tag-font.OFL.txt').write_bytes(args.license.read_bytes())
 print(f'Generated label font: {len(chars)} characters, {len(data)} WOFF bytes, {len(css.encode())} CSS bytes')

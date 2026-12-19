@@ -1,0 +1,30 @@
+<calendar-navigation title="多月日历" show-back="{{true}}" bindback="goBack"></calendar-navigation>
+<view class="overview-page" bindtouchstart="beginScroll" bindtouchmove="allowPagination" bindtouchend="finishScroll" bindtouchcancel="cancelScroll">
+  <view class="month-grid">
+    <button wx:for="{{cards}}" wx:for-item="card" wx:key="key" class="mini-month" aria-label="{{card.label}}" aria-busy="{{card.status === 'loading'}}" hover-class="month-pressed" data-key="{{card.key}}" bindtap="onMonthTap">
+      <view class="mini-heading">
+        <text class="mini-month-name">{{card.title}}</text>
+        <text class="mini-total {{card.tone}}">{{card.amount}}</text>
+      </view>
+      <view class="mini-calendar">
+        <view class="week-row">
+          <text wx:for="{{weekNames}}" wx:key="*this" class="week-cell">{{item}}</text>
+        </view>
+        <view class="date-grid" aria-hidden="true">
+          <view wx:for="{{card.grid}}" wx:key="id" class="date-slot">
+            <view class="mini-cell {{item.classes}}">
+              <text class="cell-day">{{item.day}}</text>
+              <text class="cell-result {{item.tone}}">{{item.result}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{card.status !== 'ready'}}" class="month-status" aria-live="polite">
+          <block wx:if="{{card.status === 'loading'}}">
+            <view class="query-spinner"></view><text>正在查询…</text>
+          </block>
+          <block wx:else><text>查询失败</text><text>点此重试</text></block>
+        </view>
+      </view>
+    </button>
+  </view>
+</view>

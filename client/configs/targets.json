@@ -1,0 +1,22 @@
+{
+  "dev": {
+    "appId": "wxfe76876567e9fdc1",
+    "baseLibrary": "3.17.6",
+    "transport": "wx-cloud",
+    "env": "prod-d6gtn7woo4fd3f9db",
+    "service": "golang-x9jo"
+  },
+  "qa": {
+    "appId": "touristappid",
+    "baseLibrary": "3.17.6",
+    "transport": "http",
+    "baseUrl": "http://127.0.0.1:8080"
+  },
+  "prod": {
+    "appId": "wxfe76876567e9fdc1",
+    "baseLibrary": "3.17.6",
+    "transport": "wx-cloud",
+    "env": "prod-d6gtn7woo4fd3f9db",
+    "service": "golang-x9jo"
+  }
+}

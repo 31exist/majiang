@@ -1,0 +1,54 @@
+<view class="record-page">
+  <view class="page-intro"><text class="page-title">记一笔账</text></view>
+  <view class="date-card">
+    <view class="date-label-row">
+      <text>记账日期</text>
+      <text wx:if="{{dateBadge}}" class="today-badge">{{dateBadge}}</text>
+    </view>
+    <picker mode="multiSelector" range="{{columns}}" value="{{pickerValue}}" disabled="{{pickerDisabled}}"
+      bindtap="resetPicker" bindcolumnchange="changeColumn" bindchange="confirmPicker" bindcancel="resetPicker">
+      <view class="date-picker" aria-role="button" aria-label="选择记账日期，{{dateCN}}，农历{{dateLunar}}">
+        <view class="date-inline">
+          <text class="date-main">{{dateCN}}</text>
+          <view class="date-divider"></view>
+          <text class="date-lunar">农历{{dateLunar}}</text>
+        </view>
+        <text class="date-chevron">›</text>
+      </view>
+    </picker>
+  </view>
+  <view class="entry-card" aria-busy="{{phase === 'loading'}}">
+    <view class="result-toggle">
+      <button class="result-choice {{isWin ? 'choice-win' : ''}}" aria-pressed="{{isWin}}" disabled="{{phase !== 'ready'}}"
+        hover-class="key-pressed" bindtap="chooseWin"><text wx:if="{{isWin}}" class="choice-check">✓ </text>赢了</button>
+      <button class="result-choice {{!isWin ? 'choice-loss' : ''}}" aria-pressed="{{!isWin}}" disabled="{{phase !== 'ready'}}"
+        hover-class="key-pressed" bindtap="chooseLoss"><text wx:if="{{!isWin}}" class="choice-check">✓ </text>输了</button>
+    </view>
+    <view class="amount-row">
+      <view class="amount-reserve" aria-hidden="true"><text class="amount-value amount-small">+99999</text><text class="amount-unit">元</text></view>
+      <view wx:if="{{phase === 'loading'}}" class="amount-status" aria-role="status" aria-live="polite">
+        <view class="query-icon" aria-hidden="true"><view class="query-spinner"></view></view>
+        <text class="query-title">正在查询账目…</text>
+      </view>
+      <view wx:elif="{{phase === 'error'}}" class="amount-status" aria-live="polite">
+        <text class="query-title">账目查询失败</text>
+        <button class="retry-button" bindtap="retry">重新查询</button>
+      </view>
+      <view wx:else class="amount-content">
+        <text class="amount-value {{amountClass}} {{amountSmall ? 'amount-small' : ''}}">{{amountText}}</text>
+        <text class="amount-unit">元</text>
+      </view>
+    </view>
+    <text class="entry-note">{{isEdit ? '这一天已有记录，保存后会替换原金额' : '每天记一笔，金额按整元填写'}}</text>
+  </view>
+  <view class="keypad">
+    <view wx:for="{{keys}}" wx:key="*this" class="key-hit-area" data-key="{{item}}" bindtap="pressKey">
+      <button class="number-key {{item === '清空' || item === '删除' ? 'text-key' : ''}}" disabled="{{phase !== 'ready'}}"
+        hover-class="key-pressed" hover-start-time="{{0}}" hover-stay-time="{{60}}">{{item}}</button>
+    </view>
+  </view>
+  <button class="save-button" disabled="{{phase !== 'ready'}}" hover-class="save-pressed" bindtap="save">{{phase === 'saved' ? '已保存' : phase === 'saving' ? '正在保存' : '保存这笔账'}}</button>
+  <view wx:if="{{phase === 'saving'}}" class="saving-mask" aria-role="status" aria-label="正在保存账目" aria-live="polite" catchtap="blockInput" catchtouchmove="blockInput">
+    <view class="saving-panel"><view class="saving-spinner" aria-hidden="true"></view><text class="saving-title">正在保存…</text></view>
+  </view>
+</view>

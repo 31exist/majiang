@@ -1,0 +1,48 @@
+<calendar-navigation title="{{title}}"></calendar-navigation>
+<view class="calendar-page">
+  <view class="calendar-tools">
+    <view class="calendar-actions">
+      <button class="calendar-action" hover-class="calendar-action-pressed" bindtap="openOverview">查看多月</button>
+      <button class="calendar-action" hover-class="calendar-action-pressed" bindtap="backToToday">回到今天</button>
+    </view>
+    <label class="lunar-control">
+      <text>农历</text>
+      <view class="lunar-switch">
+        <switch checked="{{showLunar}}" color="#c9362e" bindchange="toggleLunar" aria-label="显示农历" />
+      </view>
+    </label>
+  </view>
+  <view class="calendar-card" aria-busy="{{loading}}" bindtouchstart="onCalendarTouchStart" bindtouchend="onCalendarTouchEnd" bindtouchcancel="cancelCalendarSwipe">
+    <view wx:if="{{loading}}" class="calendar-loading-mask" aria-live="polite">
+      <view class="calendar-loading-panel">
+        <view class="query-icon"><view class="query-spinner"></view></view>
+        <text class="query-title">正在查询账目…</text>
+      </view>
+    </view>
+    <view class="week-row"><text wx:for="{{weekNames}}" wx:key="*this" class="week-cell">{{item}}</text></view>
+    <view class="date-grid">
+      <view wx:for="{{grid}}" wx:key="date" class="date-slot">
+        <button class="date-cell {{item.classes}}" disabled="{{item.disabled}}" hover-class="cell-pressed" aria-label="{{item.label}}" data-date="{{item.date}}" bindtap="onCellTap">
+          <view wx:if="{{item.isToday}}" class="today-dot"></view>
+          <text class="cell-day">{{item.day}}</text>
+          <text wx:if="{{showLunar}}" class="cell-lunar">{{item.lunar}}</text>
+          <view class="cell-money">
+            <text class="cell-amount cell-amount-reserve small-amount" aria-hidden="true">+9999</text>
+            <text class="cell-amount cell-amount-value {{item.amountStyle}}">{{item.amount}}</text>
+          </view>
+        </button>
+      </view>
+    </view>
+  </view>
+  <view class="month-summary">
+    <text class="summary-label">{{summaryLabel}}</text>
+    <view class="summary-value">
+      <text class="summary-amount {{summaryClass}}">{{whole}}<text wx:if="{{fraction}}" class="decimal-dot">.</text>{{fraction}}{{suffix}}</text>
+      <text class="summary-unit">元</text>
+    </view>
+  </view>
+  <view class="calendar-footer">
+    <button wx:if="{{error}}" class="retry-button" bindtap="retry">查询失败，点此重试</button>
+    <text wx:else class="calendar-hint {{loading ? 'hint-loading' : ''}}" aria-hidden="{{loading}}">左右滑动换月，点日期记账</text>
+  </view>
+</view>

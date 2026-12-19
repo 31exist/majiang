@@ -1,9 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 (async () => {
-  const source = fs.readFileSync(path.join(__dirname, 'transport.js'));
-  const { createTransport } = await import('data:text/javascript;base64,' + source.toString('base64'));
+  const { createTransport } = require(path.join(process.env.CLIENT_TEST_BUILD,'utils/transport'));
   let httpCalls = 0, initCalls = 0, received;
   const dependencies = {
     http: async () => { httpCalls++; },

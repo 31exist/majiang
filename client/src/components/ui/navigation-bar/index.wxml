@@ -1,0 +1,10 @@
+<view class="navigation-spacer" style="height:{{metrics.totalHeight}}px">
+  <view class="calendar-navigation" style="height:{{metrics.totalHeight}}px">
+    <view class="navigation-row" style="top:{{metrics.top}}px;height:{{metrics.height}}px">
+      <button wx:if="{{showBack}}" class="navigation-back" aria-label="返回单月日历" hover-class="navigation-back-pressed" bindtap="goBack">
+        <view class="back-chevron"></view>
+      </button>
+      <text class="navigation-title" style="width:{{metrics.titleWidth}}px;font-size:{{metrics.titleSize}}px" role="heading">{{title}}</text>
+    </view>
+  </view>
+</view>

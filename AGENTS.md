@@ -11,11 +11,11 @@
 - 用户已暂停UI自动化和录屏；不要操作用户微信。必要检查使用本地逻辑、HTTP/数据库测试及编译，区分模拟、真实MySQL、容器与手机真机覆盖。
 - 用户要求先看方案时不修改代码；已确认的页面配色、字号、布局、分享与交互保持不变。
 
-- 代码仓库为私密的`31exist/majiang`；按用户最新决定，后续统一使用`main`开发、提交和推送，不再默认使用`develop`。保留Git历史，不强推。
+- 代码仓库为公开的`31exist/majiang`；按用户最新决定，后续统一使用`main`开发、提交和推送，不再默认使用`develop`。保留Git历史，不强推。
 
 ## 工程职责
 
-- `client/`：uni-app Vue3前端，源码和资源统一在`client/src/`。
+- `client/`：微信原生 Page/Component + TypeScript + WXML + WXSS，唯一前端源码在`client/src/`，开发、构建及验收见[前端说明](client/README.md)。
 - `server/`：Go/Gin/GORM/MySQL后端；Handler处理HTTP适配，Service编排业务，Dao默认访问所属单表；完整账本快照仅由专用UserWinLossSnapshotDao使用固定LEFT JOIN跨user和user_win_loss读取，不提供任意联表接口。不为简单业务增加Application、BaseDao或管理后台。
 - `qa/`：跨模块场景检查与合成夹具。单元/组件测试跟随对应源码。
 - `contracts/`：当前HTTP协议；`docs/`：部署、时间及数据迁移说明。
@@ -36,6 +36,9 @@
 - DATE是业务日，不做时区平移；时间为北京时间DATETIME(3)，字段create_at/update_at，正常由DB默认值及ON UPDATE维护，历史导入显式保留原毫秒时间。
 
 ## 前端与迁移
+
+- 页面仅绑定原生事件和生命周期，显示数据通过 setData 增量更新。业务按 features 划分，接口和身份统一走 api、shared，页面不直接调用云托管。样式变量维护在 client/src/config/ui-tokens.json。
+- 使用 Node.js 22，严格编译和测试实际产物。构建时显式选择 qa、dev 或 prod，仅上传已核验且与当前源码一致的候选包。调试使用独立预览副本，不能将配置密钥、测试或未编译源文件打入包内。
 
 - 冷启动确认当前真实微信身份后才能读本地账本；部署、用户、账号代次隔离缓存与在途响应。续期不得把旧用户保存重放给新用户；保存网络异常不自动重试。
 - 前端缓存与保存以contracts/http/README.md为准：保存成功先更新完整正式缓存并重算hash，不续期；返回页面统一check，只比较摘要，一致或全量校验成功后续期30天。有缓存时检查失败静默，过期保留展示，无缓存才显示失败。保留请求与账号代次保护，不猜测版本。

@@ -1,0 +1,35 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/record/record",
+    "pages/calendar/calendar",
+    "pages/calendar-overview/calendar-overview"
+  ],
+  "window": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#FFFFFF"
+  },
+  "tabBar": {
+    "color": "#62676E",
+    "selectedColor": "#C9362E",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "记账",
+        "iconPath": "static/home/record.png",
+        "selectedIconPath": "static/home/record-active.png"
+      },
+      {
+        "pagePath": "pages/calendar/calendar",
+        "text": "输赢日历",
+        "iconPath": "static/home/calendar.png",
+        "selectedIconPath": "static/home/calendar-active.png"
+      }
+    ]
+  },
+  "lazyCodeLoading": "requiredComponents"
+}

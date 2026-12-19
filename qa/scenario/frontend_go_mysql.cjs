@@ -14,8 +14,8 @@ const server = { async send(request) {
 } };
 (async () => {
   const c = await createClient({ server });
-  const storage = await c.load('utils/storage.js');
-  const snapshot = await c.load('utils/record-snapshot.js');
+  const storage = await c.load('features/win_loss/repository.js');
+  const snapshot = await c.load('features/win_loss/snapshot.js');
   assert.equal((await storage.getSnapshotStats()).total, 0);
   assert.equal(c.calls.filter(call => call.path === '/api/user_win_loss/get_user_win_loss_list').length, 0,
     'Go确认空账本后不查询全量');
@@ -33,7 +33,7 @@ const server = { async send(request) {
   assert.equal(day.updatedAt, null);
   assert.equal((await storage.getRecord('2026-10-19')), null);
   const reopened = await createClient({ server, store: c.store });
-  const reopenedSnapshot = await reopened.load('utils/record-snapshot.js');
+  const reopenedSnapshot = await reopened.load('features/win_loss/snapshot.js');
   assert.equal((await reopenedSnapshot.refreshRecordSnapshot()).records[0].signed, -248);
   assert.equal(reopened.calls.filter(call => call.path === '/api/user_win_loss/get_user_win_loss_list').length, 0,
     '真实Go返回同hash后，冷启复用本地完整快照');

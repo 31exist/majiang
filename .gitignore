@@ -24,5 +24,3 @@ import-output/
 /go-build/
 /go-mod/
 /go-path/
-# 仅包含可公开的微信云托管传输配置
-!client/.env.production

@@ -1,0 +1,33 @@
+{
+  "appid": "wxfe76876567e9fdc1",
+  "projectname": "majiang-native",
+  "compileType": "miniprogram",
+  "miniprogramRoot": ".local-data/dev/",
+  "libVersion": "3.17.6",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "useCompilerPlugins": false,
+    "packNpmManually": false
+  },
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "file",
+        "value": "build-info.json"
+      },
+      {
+        "type": "file",
+        "value": "source-manifest.json"
+      },
+      {
+        "type": "file",
+        "value": "artifact-manifest.json"
+      }
+    ],
+    "include": []
+  }
+}

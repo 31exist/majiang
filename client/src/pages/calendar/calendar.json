@@ -1,0 +1,7 @@
+{
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "calendar-navigation": "/components/ui/navigation-bar/index"
+  }
+}

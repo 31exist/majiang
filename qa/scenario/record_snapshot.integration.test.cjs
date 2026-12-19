@@ -1,11 +1,6 @@
 // 跨模块检查真实storage/api/session/snapshot源码；HTTP与时钟使用合成替身。
 // 摘要期望由testkit中的Node crypto独立产生，不启动UI，不连接微信或真实数据库。
 const assert = require('node:assert/strict');
-const vm = require('node:vm');
-if (!vm.SourceTextModule) {
-  const result = require('node:child_process').spawnSync(process.execPath, ['--experimental-vm-modules', __filename], { stdio: 'inherit' });
-  process.exit(result.status ?? 1);
-}
 const { createClient, backend, record } = require('../testkit/client.cjs');
 const clean = value => JSON.parse(JSON.stringify(value));
 const DAY = 86400000;
@@ -27,10 +22,10 @@ async function until(condition, message) {
 async function fixture(rows = [], options = {}) {
   const server = options.server || backend(rows);
   const client = await createClient({ server, store: options.store, clock: options.clock ?? server.now });
-  const storage = await client.load('utils/storage.js');
-  const snapshot = await client.load('utils/record-snapshot.js');
-  const config = await client.load('utils/backend-config.js');
-  const http = await client.load('utils/http.js');
+  const storage = await client.load('features/win_loss/repository.js');
+  const snapshot = await client.load('features/win_loss/snapshot.js');
+  const config = await client.load('config/backend.js');
+  const http = await client.load('api/client.js');
   return { client, server, storage, snapshot, config, http,
     key: uid => config.recordSnapshotStorageKey(uid),
     saved: uid => client.store.get(config.recordSnapshotStorageKey(uid || server.currentWechatUid)),

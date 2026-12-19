@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const root = path.resolve(__dirname, '..');
+const root = process.env.CLIENT_TEST_BUILD;
 if (!process.argv.includes('--zone')) {
   for (const timezone of ['Asia/Shanghai', 'UTC', 'America/New_York']) {
     require('node:child_process').execFileSync(process.execPath, [__filename, '--zone'], {
@@ -10,9 +10,8 @@ if (!process.argv.includes('--zone')) {
     });
   }
 } else (async () => {
-  const source = fs.readFileSync(path.join(root, 'utils/lunar.js'), 'utf8');
-  const { solarToLunar, solarStrToLunar } = await import('data:text/javascript,' + encodeURIComponent(source));
-  const { buildDatePicker, MIN_RECORD_DATE } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(root, 'utils/date-picker.js'), 'utf8')));
+  const { solarToLunar, solarStrToLunar } = require(path.join(root,'utils/lunar'));
+  const { buildDatePicker, MIN_RECORD_DATE } = require(path.join(root,'utils/date'));
   const ref = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../qa/testkit/lunar-hko-reference.json'), 'utf8'));
   const starts = [ref.initialMonth, ...ref.monthStarts];
   const stamp = text => Date.parse(text + 'T00:00:00Z');

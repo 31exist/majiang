@@ -1,0 +1,35 @@
+/* Shared visual rules for all pages. Amount formatting remains in utils/money.ts. */
+page {
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+button { font-family: inherit; }
+
+/* Shared secondary controls on the single-month and multi-month calendars. */
+.calendar-action {
+  box-sizing: border-box;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 10px;
+  border: 1rpx solid var(--calendar-action-border);
+  border-radius: 9px;
+  background: var(--calendar-action-background);
+  color: var(--calendar-action-text);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color .12s;
+}
+.calendar-action::after { border: 0; }
+.calendar-action-pressed { background: var(--calendar-action-pressed); box-shadow: none; }

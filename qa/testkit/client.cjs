@@ -1,12 +1,7 @@
 // 前端场景专用HTTP替身：只验证真实前端源码，不代表真实Go/MySQL集成验收。
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const createLoader = require('../../client/scripts/compiled-fixture.cjs');
 const { createHash } = require('node:crypto');
-const root = path.resolve(__dirname, '../..');
-const clientRoot = path.join(root, 'client/src');
 const clone = value => structuredClone(value);
-const fixtureEnv = { VITE_API_TRANSPORT: 'wx-cloud', VITE_WX_CLOUD_ENV: 'fixture-env', VITE_WX_CLOUD_SERVICE: 'fixture-service' };
 const timestamp = value => new Date(value + 8 * 3600000).toISOString().replace('Z', '+08:00');
 function record(date, amount, isWin = amount >= 0, owner = '1001') {
   return { owner, date, amount: Math.abs(amount), isWin, updatedAt: Date.parse('2026-10-23T03:00:00.123Z') };
@@ -55,39 +50,25 @@ function backend(rows = [], now) {
   return state;
 }
 async function createClient({ server = backend(), store = new Map(), clock = Date.parse('2026-10-23T03:00:00Z') } = {}) {
-  if (!vm.SourceTextModule) throw new Error('请通过 --experimental-vm-modules 启动场景检查');
-  const control = { now: clock, hook: null, failSet: false, failRemove: false }, calls = [], events = [], modules = new Map();
+  if (!process.env.CLIENT_TEST_BUILD) process.env.CLIENT_TEST_BUILD = (await import('../../client/scripts/test.mjs')).compileTests();
+  const control = { now: clock, hook: null, failSet: false, failRemove: false }, calls = [];
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [control.now])); }
     static now() { return control.now; }
   }
-  const uni = {
+  const platform = {
     getStorageSync(key) { return store.has(key) ? clone(store.get(key)) : ''; },
     setStorageSync(key, value) { if (control.failSet) throw new Error('disk unavailable'); store.set(key, clone(value)); },
     removeStorageSync(key) { if (control.failRemove) throw new Error('disk unavailable'); store.delete(key); },
     login({ success }) { queueMicrotask(() => success({ code: 'fixture-code' })); },
-    $emit(name) { events.push(name); }
   };
-  const context = vm.createContext({ Date: Clock, uni, setTimeout, clearTimeout, queueMicrotask, console: { warn() {} },
-    wx: { cloud: { init() {}, callContainer(request) {
+  const load = createLoader({ Date: Clock, setTimeout, clearTimeout, queueMicrotask, console: { warn() {} },
+    wx: { ...platform, cloud: { init() {}, callContainer(request) {
       calls.push(clone(request));
       const send = () => server.send(request);
       return Promise.resolve().then(() => control.hook ? control.hook(request, send) : send());
     } } }
   });
-  async function moduleFor(file) {
-    if (modules.has(file)) return modules.get(file);
-    let source = fs.readFileSync(file, 'utf8').replace(/\s*\/\/ #ifndef MP-WEIXIN[\s\S]*?\/\/ #endif/g, '');
-    const module = new vm.SourceTextModule(source, { context, identifier: file, initializeImportMeta(meta) { meta.env = fixtureEnv; } });
-    modules.set(file, module);
-    return module;
-  }
-  async function load(file) {
-    const module = await moduleFor(path.join(clientRoot, file));
-    if (module.status === 'unlinked') await module.link((specifier, parent) => moduleFor(path.resolve(path.dirname(parent.identifier), specifier)));
-    if (module.status !== 'evaluated') await module.evaluate();
-    return module.namespace;
-  }
-  return { server, store, calls, control, events, load };
+  return { server, store, calls, control, load };
 }
 module.exports = { createClient, backend, record };

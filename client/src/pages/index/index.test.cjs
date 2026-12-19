@@ -1,29 +1,230 @@
-// 直接运行首页Options API方法，用可控时钟验证真实异步展示顺序；不启动微信或UI。
+const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, 'index.vue'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
-  .replace(/^import .*;\s*$/gm, '').replace('export default', 'globalThis.component =');
-const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return {promise,resolve,reject}; };
-const settle = async () => { for(let i=0;i<6;i++) await Promise.resolve(); };
-function fixture(getStats, check = () => Promise.resolve()) {
-  let now=0,sequence=0;const timers=new Map();
-  const ctx={MIN_RECORD_DATE:'2026-01-01',today:()=> '2026-12-12',STATS_RANGE_TAGS:[],formatRangeDate:value=>value,isNewUserPreview:()=>false,
-    getSnapshotStats:getStats,refreshRecordSnapshot:check,console:{warn(){}},uni:{stopPullDownRefresh(){}},
-    setTimeout:(fn,delay)=>{const id=++sequence;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id)};
-  vm.runInNewContext(source,ctx);
-  const page=ctx.component.data();for(const [name,fn] of Object.entries(ctx.component.methods)) page[name]=fn.bind(page);
-  page.homeVisible=true;page.stopRedHint=()=>{};page.hideBlessing=()=>{};
-  return {page,timers,hide:()=>ctx.component.onHide.call(page),unload:()=>ctx.component.onUnload.call(page),advance(ms){now+=ms;for(const [id,t]of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}};
+const { createHomeController, initialHomeView } = require(path.join(process.env.CLIENT_TEST_BUILD, 'features/home/controller.js'));
+
+function fixture(overrides = {}) {
+  let now = 0, id = 0;
+  const timers = new Map();
+  const notices = [];
+  const view = initialHomeView();
+  const controller = createHomeController({
+    getStats: async () => ({ total: 0, month: 0, year: 0 }), check: async () => {},
+    readRange: () => ({ startDate: '', tagId: 'none' }), saveRange: () => {},
+    draw: () => ({ title: '今日打牌宜自摸一万', subtitle: '一万亲手摸，开门讨个喜' }),
+    publish: patch => Object.assign(view, patch),
+    stopRefresh() {}, notify: message => notices.push(message),
+    schedule(fn, delay) { timers.set(++id, { fn, at: now + delay }); return id; },
+    cancel: timer => timers.delete(timer),
+    ...overrides
+  });
+  const advance = ms => {
+    now += ms;
+    for (const [key, timer] of timers) {
+      if (timer.at <= now) { timers.delete(key); timer.fn(); }
+    }
+  };
+  return { view, controller, advance, timers, notices };
 }
-(async()=>{
-  const fast=fixture(async()=>({total:0,month:0,year:0}));const task=fast.page.refresh();assert.equal(fast.page.loading,false);await task;fast.advance(500);assert.equal(fast.page.loading,false);assert.equal(fast.page.hasStats,true);assert.equal(fast.page.stats.total,0);assert.equal(fast.timers.size,0);
-  const wait=deferred(),slow=fixture(()=>wait.promise);const slowTask=slow.page.refresh();slow.advance(399);assert.equal(slow.page.loading,false);slow.advance(1);assert.equal(slow.page.loading,true);wait.resolve({total:123,month:0,year:123});await slowTask;assert.equal(slow.page.loading,false);assert.equal(slow.page.stats.total,123);
-  const remote=deferred();let reads=0;const warm=fixture(async()=>({total:++reads===1?10:20,month:0,year:0}),()=>remote.promise);warm.page.hasStats=true;warm.page.stats.total=10;const warmTask=warm.page.refresh(true);await settle();warm.advance(1000);assert.equal(warm.page.loading,false);assert.equal(warm.page.stats.total,10);remote.resolve();await warmTask;assert.equal(warm.page.stats.total,20);
-  const failure=deferred(),failed=fixture(()=>failure.promise);const failedTask=failed.page.refresh();failed.advance(400);failure.reject(Error('offline'));await failedTask;assert.equal(failed.page.hasStats,false);assert.equal(failed.page.error,true);assert.equal(failed.page.loading,false);assert.equal(failed.timers.size,0);
-  const a=deferred(),b=deferred();let n=0;const race=fixture(()=>++n===1?a.promise:b.promise);const old=race.page.refresh();race.advance(100);const current=race.page.refresh();a.resolve({total:999});await old;assert.equal(race.page.hasStats,false);race.advance(400);assert.equal(race.page.loading,true);b.resolve({total:30});await current;assert.equal(race.page.stats.total,30);assert.equal(race.page.loading,false);
-  const hiddenWait=deferred(),hidden=fixture(()=>hiddenWait.promise);const hiddenTask=hidden.page.refresh();hidden.hide();hidden.advance(1000);assert.equal(hidden.page.loading,false);assert.equal(hidden.timers.size,0);hiddenWait.resolve({total:1});await hiddenTask;
-  const unloadedWait=deferred(),unloaded=fixture(()=>unloadedWait.promise);const unloadedTask=unloaded.page.refresh();unloaded.unload();unloaded.advance(1000);unloadedWait.resolve({total:99});await unloadedTask;assert.equal(unloaded.page.hasStats,false);assert.equal(unloaded.page.loading,false);assert.equal(unloaded.timers.size,0);
-  console.log('PASS 首页加载：400ms延迟、快速缓存/真实0、后台check保留金额、失败、旧响应竞争及离页计时器清理。');
-})().catch(e=>{console.error(e);process.exitCode=1;});
+
+test('首页未知和真实零分开，快速命中无转圈，慢请求在400ms后转圈', async () => {
+  const fast = fixture();
+  const ready = fast.controller.show();
+  assert.equal(fast.view.total.known, false);
+  assert.equal(fast.view.total.whole, '');
+  assert.equal(fast.view.loading, false);
+  await ready;
+  fast.advance(500);
+  assert.equal(fast.view.loading, false);
+  assert.equal(fast.view.total.known, true);
+  assert.equal(fast.view.total.whole, '0');
+  assert.equal(fast.view.total.color, 'is-zero');
+  fast.controller.dispose();
+  assert.equal(fast.timers.size, 0);
+
+  const wait = Promise.withResolvers();
+  const slow = fixture({ getStats: () => wait.promise });
+  const delayed = slow.controller.show();
+  slow.advance(399);
+  assert.equal(slow.view.loading, false);
+  slow.advance(1);
+  assert.equal(slow.view.loading, true);
+  wait.resolve({ total: 123, month: 0, year: 123 });
+  await delayed;
+  assert.equal(slow.view.total.whole, '+123');
+  assert.equal(slow.view.loading, false);
+});
+
+test('本地展示先于远程校验，有缓存时检查失败静默', async () => {
+  let total = 10;
+  const remote = Promise.withResolvers();
+  const { view, controller, advance } = fixture({
+    getStats: async () => ({ total, month: 0, year: 0 }),
+    check: () => remote.promise
+  });
+  const show = controller.show();
+  await Promise.resolve();
+  advance(1000);
+  assert.equal(view.loading, false);
+  assert.equal(view.total.whole, '+10');
+  total = 20;
+  remote.resolve();
+  await show;
+  assert.equal(view.total.whole, '+20');
+  const offline = fixture({ check: async () => { throw Error('offline'); } });
+  await offline.controller.show();
+  assert.equal(offline.view.total.whole, '0');
+  assert.equal(offline.view.error, false);
+});
+
+test('无缓存失败可重试，账号切换和旧请求结束都不能污染当前视图', async () => {
+  const first = Promise.withResolvers(), second = Promise.withResolvers();
+  let count = 0;
+  const { controller, view, advance } = fixture({
+    getStats: () => ++count === 1 ? first.promise : count === 2 ? second.promise : Promise.resolve({ total: 30, month: 0, year: 30 })
+  });
+  const original = controller.show();
+  advance(100);
+  const switched = controller.resetIdentity();
+  first.resolve({ total: 999, month: 0, year: 999 });
+  await original;
+  assert.equal(view.total.known, false);
+  advance(400);
+  assert.equal(view.loading, true);
+  second.reject(Error('offline'));
+  await switched;
+  assert.equal(view.loading, false);
+  assert.equal(view.error, true);
+  assert.equal(view.total.known, false);
+  await controller.refresh(true);
+  assert.equal(view.error, false);
+  assert.equal(view.total.whole, '+30');
+});
+
+test('隐藏和卸载取消定时器，阻止迟到响应更新金额', async () => {
+  for (const action of ['hide', 'dispose']) {
+    const wait = Promise.withResolvers();
+    const { controller, view, timers, advance } = fixture({ getStats: () => wait.promise });
+    const started = controller.show();
+    controller[action]();
+    advance(1000);
+    assert.equal(view.loading, false);
+    assert.equal(timers.size, 0);
+    wait.resolve({ total: 999, month: 1, year: 999 });
+    await started;
+    assert.equal(view.total.known, false);
+  }
+});
+
+test('三项金额独立隐藏，后台更新时隐藏值不发给视图，恢复后显示最新精确值', async () => {
+  const stats = { total: 10500, month: -500, year: 0 };
+  const { controller, view } = fixture({ getStats: async () => ({ ...stats }) });
+  await controller.show();
+  assert.equal(view.total.fraction, '05');
+  assert.equal(view.total.suffix, '万');
+  controller.toggleMetric('total');
+  assert.equal(view.total.hidden, true);
+  assert.equal(view.total.whole, '');
+  assert.equal(view.month.whole, '-500');
+  assert.equal(view.year.whole, '0');
+  controller.toggleMetric('month');
+  controller.toggleMetric('year');
+  stats.month = -12345;
+  await controller.refresh();
+  assert.equal(view.month.whole, '');
+  controller.toggleMetric('month');
+  assert.equal(view.month.whole, '-1');
+  assert.equal(view.month.fraction, '2345');
+  assert.equal(view.year.hidden, true);
+  assert.equal(view.total.hidden, true);
+});
+
+test('统计范围设置日期和标签，取消、改标签不重读，失败保留草稿，历史所有清标签', async () => {
+  const reads = [], saves = [];
+  let fail = false;
+  const { controller, view, notices } = fixture({
+    getStats: async date => { reads.push(date); return { total: 5, month: 5, year: 5 }; },
+    saveRange: (date, id) => { if (fail) throw Error('disk'); saves.push([date, id]); }
+  });
+  await controller.show();
+  reads.length = 0;
+  controller.openRangeSettings();
+  controller.selectRangeTag('friends');
+  assert.equal(view.draftTagId, 'none');
+  controller.setDraftDate('2026-01-01');
+  controller.selectRangeTag('friends');
+  controller.closeRangeSettings();
+  assert.equal(view.rangeBadgeText, '');
+  assert.deepEqual(saves, []);
+  controller.openRangeSettings();
+  assert.equal(view.draftStartDate, '');
+  controller.setDraftDate('2026-01-01');
+  controller.selectRangeTag('friends');
+  await controller.applyRange();
+  assert.deepEqual(reads, ['2026-01-01']);
+  assert.equal(view.rangeBadgeText, '好友切磋局');
+  assert.match(controller.rangeInfo(), /好友切磋局.*\n当前从2026年1月1日/);
+  controller.openRangeSettings();
+  controller.selectRangeTag('none');
+  await controller.applyRange();
+  assert.equal(view.rangeBadgeText, '2026年1月1日起');
+  assert.equal(reads.length, 1);
+  controller.openRangeSettings();
+  controller.setDraftDate('');
+  fail = true;
+  await controller.applyRange();
+  assert.deepEqual(notices, ['设置未保存，请重试']);
+  assert.equal(view.rangeSettingsOpen, true);
+  assert.equal(view.rangeBadgeText, '2026年1月1日起');
+  fail = false;
+  await controller.applyRange();
+  assert.equal(view.rangeSettingsOpen, false);
+  assert.equal(view.rangeBadgeText, '');
+  assert.deepEqual(reads, ['2026-01-01', '']);
+  assert.deepEqual(saves, [['2026-01-01', 'friends'], ['2026-01-01', 'none'], ['', 'none']]);
+});
+
+test('每次进入2至3秒后提示，单击红中直接送福，重复点不重抽，超时关闭', async () => {
+  let draws = 0;
+  const { controller, view, timers, advance } = fixture({
+    draw: () => { draws++; return { title: '今日打牌宜自摸一万', subtitle: '一万亲手摸，开门讨个喜' }; }
+  });
+  for (let i = 0; i < 2; i++) {
+    await controller.show();
+    advance(1999);
+    assert.equal(view.redHintActive, false);
+    advance(1001);
+    assert.equal(view.redHintActive, true);
+    controller.tapRedTile();
+    controller.tapRedTile();
+    assert.equal(view.redHintActive, false);
+    assert.equal(view.blessingVisible, true);
+    assert.equal(draws, i + 1);
+    assert.deepEqual(view.blessingTitleParts, ['今日打牌宜', '自摸一万']);
+    advance(180);
+    assert.equal(view.redTapFeedback, false);
+    advance(7020);
+    assert.equal(view.blessingVisible, false);
+    controller.hide();
+    assert.equal(timers.size, 0);
+  }
+});
+
+test('跨北京时间午夜重新进入，公历农历和统计设置上限一起更新', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-31T15:59:59Z'));
+  const { controller, view } = fixture();
+  await controller.show();
+  const lunar = view.todayLunar;
+  assert.equal(view.todayDate, '2026-12-31');
+  controller.hide();
+  Date.now.mock.mockImplementation(() => Date.parse('2026-12-31T16:00:00Z'));
+  await controller.show();
+  assert.equal(view.todayDate, '2027-01-01');
+  assert.equal(view.todayCN, '1月1日');
+  assert.notEqual(view.todayLunar, lunar);
+  controller.openRangeSettings();
+  controller.setDraftDate('2027-01-02');
+  assert.equal(view.draftStartDate, '');
+  controller.setDraftDate('2027-01-01');
+  assert.equal(view.draftStartDate, '2027-01-01');
+});

@@ -1,27 +1,21 @@
 {
   "name": "majiang-client",
-  "version": "1.0.0",
+  "version": "2.0.19",
   "private": true,
-  "scripts": {
-    "dev:h5": "uni",
-    "dev:mp-weixin": "uni -p mp-weixin",
-    "build:h5": "uni build",
-    "build:mp-weixin": "uni build -p mp-weixin",
-    "test:api": "node src/utils/session.test.cjs && node src/utils/transport.test.cjs && node src/utils/record-hash.test.cjs && node src/utils/record-snapshot.integration.test.cjs"
+  "engines": {
+    "node": ">=22 <23"
   },
-  "dependencies": {
-    "@dcloudio/uni-app": "3.0.0-5030420261029002",
-    "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
-    "@dcloudio/uni-components": "3.0.0-5030420261029002",
-    "@dcloudio/uni-h5": "3.0.0-5030420261029002",
-    "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
-    "vue": "3.4.21",
-    "vue-i18n": "9.1.9"
+  "scripts": {
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/test.mjs",
+    "preview:dev": "node scripts/preview-dev.mjs",
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs",
+    "check:package": "node scripts/check-package.mjs",
+    "upload": "node scripts/upload.mjs"
   },
   "devDependencies": {
-    "@dcloudio/types": "3.4.31",
-    "@dcloudio/uni-cli-shared": "3.0.0-5030420261029002",
-    "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
-    "vite": "5.2.8"
+    "miniprogram-api-typings": "5.3.1",
+    "typescript": "5.9.3"
   }
 }

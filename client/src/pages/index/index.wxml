@@ -1,0 +1,118 @@
+<page-meta page-style="{{rangeSettingsOpen ? 'overflow:hidden' : ''}}" />
+
+<template name="amountLine">
+  <view class="amount-line {{metric.large ? 'total-line' : 'period-line'}} {{metric.size}} {{metric.color === 'is-zero' ? 'zero-line' : ''}}"
+    aria-busy="{{loading}}" aria-role="button" aria-label="{{metric.hidden ? '显示' : '隐藏'}}{{metric.label}}{{metric.large ? '' : '输赢'}}"
+    data-key="{{metric.key}}" bindtap="toggleMetric">
+    <view wx:if="{{loading}}" class="amount-loading" aria-role="status" aria-label="{{metric.label}}{{metric.large ? '' : '输赢'}}正在查询">
+      <view class="stats-query-spinner" aria-hidden="true" />
+    </view>
+    <view wx:elif="{{metric.known && metric.hidden}}" class="privacy-mask {{metric.large ? '' : 'privacy-mask-small'}}" aria-label="{{metric.label}}金额已隐藏">
+      <image wx:for="{{[1,2,3]}}" wx:key="*this" class="privacy-dot" src="/static/home/privacy-dot.png" mode="aspectFit" aria-hidden="true" />
+    </view>
+    <block wx:elif="{{metric.known}}">
+      <text class="amount {{metric.large ? 'total-amount' : 'period-amount'}} {{metric.color}}">{{metric.whole}}<text wx:if="{{metric.fraction}}" class="decimal-dot">.</text>{{metric.fraction}}{{metric.suffix}}</text>
+      <text class="{{metric.large ? 'amount-unit' : 'period-unit'}}">元</text>
+    </block>
+  </view>
+</template>
+
+<view class="home-page">
+  <view class="intro">
+    <view class="intro-copy">
+      <view class="intro-title"><text>打完一场</text><text>轻松记一笔</text></view>
+      <text class="today">{{todayCN}} · 农历{{todayLunar}}</text>
+    </view>
+    <view class="hero-art" aria-role="button" aria-label="点击红中，收下吉祥祝福" bindtap="tapRedTile">
+      <view class="tile-shadow" />
+      <view class="red-tile-motion {{redHintActive ? 'easter-hint' : ''}} {{redTapFeedback ? 'red-tap-feedback' : ''}}" aria-hidden="true">
+        <view class="red-ray red-ray-one" /><view class="red-ray red-ray-two" />
+        <image class="hero-red-tile" src="/static/home/red-dragon-home.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <view class="action-zone {{blessingVisible ? 'blessing-showing' : ''}}">
+    <button class="record-action" hover-class="record-action-pressed" bindtap="goRecord" aria-hidden="{{blessingVisible}}">
+      <view class="action-copy">
+        <text class="action-title">开始记账</text>
+        <text class="action-caption">输赢随手记，账目更清晰</text>
+      </view>
+      <view class="action-plus" aria-hidden="true"><view /><view /></view>
+    </button>
+    <view class="section-heading" aria-hidden="{{blessingVisible}}">
+      <text>我的战绩</text>
+      <view class="stats-status" aria-live="polite">
+        <button wx:if="{{error}}" class="stats-retry" aria-label="查询失败，点击重试" hover-class="retry-pressed" catchtap="retry">查询失败，重试</button>
+      </view>
+    </view>
+    <view wx:if="{{blessingVisible}}" class="blessing-banner" aria-role="status" bindtap="hideBlessing">
+      <view class="blessing-heading-row"><text class="blessing-heading">红中送福 · 收下好彩头</text></view>
+      <text class="blessing-title {{blessingLong ? 'blessing-title-long' : ''}}"><text wx:for="{{blessingTitleParts}}" wx:key="*this" class="blessing-phrase">{{item}}</text></text>
+      <text class="blessing-note"><text wx:for="{{blessingNoteParts}}" wx:key="*this" class="blessing-phrase">{{item}}</text></text>
+    </view>
+  </view>
+
+  <view class="stats-card" aria-busy="{{loading}}">
+    <view class="stats-card-heading">
+      <text class="stat-label">累计输赢</text>
+      <button wx:if="{{rangeBadgeText}}" class="range-help" aria-label="{{rangeBadgeText}}，点击查看累计输赢统计范围" hover-class="range-help-pressed" bindtap="showRangeInfo">
+        <text class="range-help-text">{{rangeBadgeText}}</text>
+      </button>
+    </view>
+    <view class="stats-top">
+      <view class="total-copy"><template is="amountLine" data="{{metric: total, loading: loading}}" /></view>
+      <button class="dot-art" aria-label="设置累计起始日期" disabled="{{loading}}" bindtap="openRangeSettings">
+        <image class="peacock-tile" src="/static/home/peacock.png" mode="aspectFit" /><text class="range-edit-label">设置</text>
+      </button>
+    </view>
+    <view class="stats-divider" />
+    <view class="stats-bottom">
+      <view class="period-stat">
+        <text class="stat-label">本月</text>
+        <template is="amountLine" data="{{metric: month, loading: loading}}" />
+      </view>
+      <view class="period-separator" />
+      <view class="period-stat second-stat">
+        <text class="stat-label">今年</text>
+        <template is="amountLine" data="{{metric: year, loading: loading}}" />
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{rangeSettingsOpen}}" class="range-mask" bindtap="closeRangeSettings">
+    <view class="range-sheet" aria-role="dialog" aria-label="累计输赢设置" catchtap="stopPropagation">
+      <view class="range-sheet-head">
+        <text class="range-title">累计输赢设置</text>
+        <text class="range-description">只调整累计输赢，本月和今年不受影响。</text>
+      </view>
+      <view class="range-sheet-content">
+        <text class="range-step-title">从哪天开始统计</text>
+        <button class="range-option {{!draftStartDate ? 'range-selected' : ''}}" bindtap="selectAllHistory">
+          <text>历史所有</text><text class="range-choice-mark" aria-hidden="true">{{!draftStartDate ? '✓' : ''}}</text>
+        </button>
+        <picker mode="date" start="{{minRecordDate}}" end="{{todayDate}}" value="{{draftStartDate || todayDate}}" bindchange="selectDate">
+          <view class="range-option {{draftStartDate ? 'range-selected' : ''}}">
+            <text>{{draftStartDate ? draftDateLabel + '起' : '选择开始日期'}}</text><text class="range-choice-mark" aria-hidden="true">›</text>
+          </view>
+        </picker>
+        <view class="range-tag-reveal {{draftStartDate ? 'range-tag-reveal-open' : ''}}" aria-hidden="{{!draftStartDate}}">
+          <text class="range-step-title range-tag-heading">给这段时间选个标签</text>
+          <view class="range-tags">
+            <view wx:for="{{rangeTags}}" wx:key="id" class="range-tag-slot">
+              <button class="range-tag {{draftTagId === item.id ? 'range-tag-selected' : ''}}"
+                data-id="{{item.id}}" bindtap="selectRangeTag" disabled="{{!draftStartDate}}"
+                aria-label="{{item.name}}{{draftTagId === item.id ? '，已选中' : ''}}" hover-class="range-help-pressed">
+                <text>{{item.name}}</text><text class="range-tag-check" aria-hidden="true">{{draftTagId === item.id ? '✓' : ''}}</text>
+              </button>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="range-sheet-footer">
+        <button class="range-cancel" bindtap="closeRangeSettings">取消</button>
+        <button class="range-confirm" disabled="{{loading}}" bindtap="applyRange">确定</button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -348,7 +348,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 		if err != nil {
 			t.Fatal("真实前端贯通场景需要Node.js")
 		}
-		command := exec.Command(node, "--experimental-vm-modules", filepath.Join(testkit.Root(), "scenario", "frontend_go_mysql.cjs"), server.URL)
+		command := exec.Command(node, filepath.Join(testkit.Root(), "scenario", "frontend_go_mysql.cjs"), server.URL)
 		result, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("真实前端贯通失败: %v\n%s", err, result)
