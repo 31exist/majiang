@@ -11,7 +11,7 @@ const point = (clientX, clientY = 0) => ({ clientX, clientY });
 const nextTick = () => new Promise(resolve => setImmediate(resolve));
 function rows(items) {
   return Object.fromEntries(Object.entries(items).map(([date, signed]) =>
-    [date, { date, signed, isWin: signed >= 0, amount: Math.abs(signed), updatedAt: null }]));
+    [date, { date, signed, isWin: signed >= 0, amount: Math.abs(signed) }]));
 }
 function fixture(t, options = {}, create = createCalendarController) {
   let now = 0, checks = 0, refreshStops = 0;

@@ -4,7 +4,7 @@ export interface TransportRequest {
   header: Record<string, string>;
   data?: Record<string, unknown>;
 }
-export interface TransportResponse { statusCode: number; data: unknown }
+interface TransportResponse { statusCode: number; data: unknown }
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
 interface Target { kind: 'http' | 'wx-cloud'; baseUrl: string; cloudEnv: string; cloudService: string }
 interface Platform {

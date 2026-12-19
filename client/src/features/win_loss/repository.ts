@@ -3,7 +3,6 @@ import { isCurrentIdentityScope, type IdentityScope } from '../../api/client';
 import { getRecordSnapshot, reloadRecordSnapshot, applySavedRecord, invalidateRecordSnapshot } from './snapshot';
 import { MIN_RECORD_DATE, today } from '../../utils/date';
 export { refreshRecordSnapshot, subscribeSnapshot, subscribeIdentity } from './snapshot';
-export type { LedgerRecord };
 export type DateMap = Record<string, LedgerRecord>;
 
 export async function addRecord(date: string, amount: number, isWin: boolean) {

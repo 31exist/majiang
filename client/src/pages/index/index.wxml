@@ -102,7 +102,7 @@
             <view wx:for="{{rangeTags}}" wx:key="id" class="range-tag-slot">
               <button class="range-tag {{draftTagId === item.id ? 'range-tag-selected' : ''}}"
                 data-id="{{item.id}}" bindtap="selectRangeTag" disabled="{{!draftStartDate}}"
-                aria-label="{{item.name}}{{draftTagId === item.id ? '，已选中' : ''}}" hover-class="range-help-pressed">
+                aria-label="{{item.name}}{{draftTagId === item.id ? '，已选中' : ''}}" hover-class="none">
                 <text>{{item.name}}</text><text class="range-tag-check" aria-hidden="true">{{draftTagId === item.id ? '✓' : ''}}</text>
               </button>
             </view>

@@ -24,7 +24,6 @@
   "font-body": "max(32rpx, 16px)",
   "font-field": "max(34rpx, 17px)",
   "font-page-title": "52rpx",
-  "font-month-title": "48rpx",
   "font-action": "40rpx",
   "font-numbers": "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
 }

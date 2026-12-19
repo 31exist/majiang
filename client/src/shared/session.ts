@@ -5,12 +5,10 @@ interface Session { uid: string; token: string; expire_at: string }
 interface Dependencies {
   transport: Transport;
   getWechatCode: () => Promise<string>;
-  storage: { setStorageSync(key: string, session: Session): void; removeStorageSync(key: string): void };
-  storageKey: string;
   now?: () => number;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   readonly definiteRejection: boolean;
   constructor(readonly status: number, message: string, readonly code: number | null = null) {
     super(message);
@@ -34,7 +32,7 @@ function readSession(value: unknown, now: number): Session {
 }
 
 // 冷启动必须先确认微信身份。同 UID 续期复用缓存，换号后隔离旧请求（包括 A→B→A）。
-export function createSessionClient({transport, getWechatCode, storage, storageKey, now = Date.now}: Dependencies) {
+export function createSessionClient({transport, getWechatCode, now = Date.now}: Dependencies) {
   let session: Session | null = null;
   let pending: Promise<IdentityScope> | null = null;
   let uid = '', generation = 0;
@@ -48,10 +46,6 @@ export function createSessionClient({transport, getWechatCode, storage, storageK
   }
   function credential(): Session | null {
     return session && Date.parse(session.expire_at) > now() ? session : null;
-  }
-  function clearCredential() {
-    session = null;
-    try { storage.removeStorageSync(storageKey); } catch { /* 本次内存凭据已经作废。 */ }
   }
 
   async function send(path: string, method: TransportRequest['method'], data: TransportRequest['data'], token: string) {
@@ -75,14 +69,13 @@ export function createSessionClient({transport, getWechatCode, storage, storageK
     const before = scope();
     const operation = Promise.resolve().then(async () => {
       verifyScope(before);
-      clearCredential();
+      session = null;
       const code = await getWechatCode();
       verifyScope(before);
       if (typeof code !== 'string' || !code) throw new Error('无法获取微信登录凭据，请重试');
       const value = readSession(await send('/api/auth/wechat_login', 'POST', {code}, ''), now());
       verifyScope(before);
       session = value;
-      try { storage.setStorageSync(storageKey, value); } catch { /* 有效会话仍留在内存。 */ }
       if (uid !== value.uid) {
         uid = value.uid;
         generation++;
@@ -112,7 +105,7 @@ export function createSessionClient({transport, getWechatCode, storage, storageK
         verifyScope(ready);
         if (!(error instanceof ApiError) || error.status !== 401) throw error;
         if (attempt > 0) {
-          if (session?.token === token) clearCredential();
+          if (session?.token === token) session = null;
           throw error;
         }
         await ensureIdentity(token);
@@ -122,7 +115,6 @@ export function createSessionClient({transport, getWechatCode, storage, storageK
 
   return {
     request, ensureIdentity, scope, isCurrent,
-    verifiedUid: () => credential()?.uid || '',
     onIdentityChange(listener: (identity: IdentityScope) => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

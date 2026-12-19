@@ -4,7 +4,6 @@ import { ensureVerifiedIdentity, getIdentityScope, isCurrentIdentityScope, onIde
 import { EMPTY_RECORD_HASH, recordHash } from './hash';
 import { isObject } from '../../shared/session';
 
-export const RECORD_SNAPSHOT_TTL = 30 * 24 * 60 * 60 * 1000;
 interface Snapshot {
   schema: 1;
   owner: string;
@@ -58,8 +57,7 @@ function validSnapshot(value: unknown, uid: string): value is Snapshot {
       typeof value.fetchedAt !== 'number' || !(value.fetchedAt > 0 && value.fetchedAt <= Date.now()) ||
       typeof value.hash !== 'string') return false;
   try {
-    return value.records.every(row => typeof row.signed === 'number' && row.updatedAt == null)
-      && recordHash(value.records) === value.hash;
+    return recordHash(value.records) === value.hash;
   } catch { return false; }
 }
 function initialize(uid: string) {
@@ -69,8 +67,11 @@ function initialize(uid: string) {
   const key = recordSnapshotStorageKey(uid);
   try {
     const saved: unknown = wx.getStorageSync(key);
-    if (validSnapshot(saved, uid)) snapshot = saved;
-    else if (saved) wx.removeStorageSync(key);
+    if (validSnapshot(saved, uid)) {
+      // 只保留业务字段，旧缓存中多余的占位字段在下一次正常写入时移除。
+      const records = saved.records.map(({ date, amount, isWin, signed }) => ({ date, amount, isWin, signed }));
+      snapshot = {schema: 1, owner: uid, records, hash: saved.hash, fetchedAt: saved.fetchedAt};
+    } else if (saved) wx.removeStorageSync(key);
   } catch { /* 存储不可用时回源。 */ }
 }
 

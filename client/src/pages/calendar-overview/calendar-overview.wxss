@@ -21,9 +21,6 @@ button::after { border: 0; }
 .pos { color: var(--color-win); }
 .neg { color: var(--color-loss); }
 .zero { color: var(--color-zero); }
-.cell-result.pos { color: var(--color-win); }
-.cell-result.neg { color: var(--color-loss); }
-.cell-result.zero { color: var(--color-zero); }
 .neutral { color: var(--color-text-secondary); }
 .month-status { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12rpx; border-radius: 16rpx; background: rgba(255,255,255,.94); color: var(--color-text-secondary); font-size: var(--font-caption); }
 .query-spinner { width: 36rpx; height: 36rpx; box-sizing: border-box; border: 3rpx solid #dce0e5; border-top-color: var(--color-brand); border-radius: 50%; animation: query-spin .95s linear infinite; }

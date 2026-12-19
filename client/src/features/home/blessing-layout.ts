@@ -1,14 +1,11 @@
 // Layout hints only: keep reviewed text, IDs and shuffle order unchanged.
-const PHRASES: Record<string, string[]> = {
+export const BLESSING_PHRASES: Readonly<Record<string, readonly string[]>> = {
   '也有等来惊喜的时候': ['也有', '等来惊喜', '的时候'],
   '有时候其实就是看感觉': ['有时候', '其实就是', '看感觉'],
   '看看碰完准备打哪张': ['看看碰完', '准备打哪张'],
   '先看当地的玩法规则': ['先看当地的', '玩法规则'],
   '先数清自己能等什么': ['先数清', '自己', '能等什么'],
-  '也别忘了看新出的牌': ['也别忘了', '看新出的牌'],
   '也要看看值不值得做': ['也要看看', '值不值得做'],
-  '原来的打算也可以变': ['原来的打算', '也可以变'],
-  '前后阶段想法可能不同': ['前后阶段', '想法', '可能不同'],
   '不必每次都猜得太满': ['不必每次', '都猜得太满'],
   '红中能不能当万能牌': ['红中能不能', '当万能牌'],
   '听得宽不等于一定胡': ['听得宽', '不等于', '一定胡'],
@@ -38,7 +35,7 @@ export function splitBlessingText(value: string): string[] {
   for (const clause of clauses) {
     const body = clause.replace(/[，。！？；、]+$/, '');
     const punctuation = clause.slice(body.length);
-    const phrases = PHRASES[body] ? PHRASES[body].slice() : [body];
+    const phrases = BLESSING_PHRASES[body]?.slice() ?? [body];
     phrases[phrases.length - 1] += punctuation;
     parts.push(...phrases);
   }

@@ -110,11 +110,11 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 	if err != nil || time.Until(expiry) < 7*24*time.Hour-time.Minute || time.Until(expiry) > 7*24*time.Hour+time.Minute {
 		t.Fatal("登录期限应为固定七天")
 	}
-	meta := func(t *testing.T, token string) wireStat {
+	readHash := func(t *testing.T, token string) wireHash {
 		response := mustCall(t, call, "GET", ledgerPath+"get_user_win_loss_hash", token, nil)
-		var stat wireStat
-		decode(t, response.Data, &stat)
-		return stat
+		var value wireHash
+		decode(t, response.Data, &value)
+		return value
 	}
 	snapshot := func(t *testing.T, token string) wireList {
 		response := mustCall(t, call, "GET", ledgerPath+"get_user_win_loss_list", token, nil)
@@ -123,20 +123,20 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 		assertSnapshot(t, list)
 		return list
 	}
-	save := func(t *testing.T, date string, amount int32) wireStat {
+	save := func(t *testing.T, date string, amount int32) wireHash {
 		response := mustCall(t, call, "POST", ledgerPath+"save_user_win_loss", a.Token, map[string]any{"play_date": date, "amount": amount, "uid": b.Uid, "unknown": "ignored"})
 		var result map[string]any
 		decode(t, response.Data, &result)
-		if len(result) != 0 {
+		if result == nil || len(result) != 0 {
 			t.Fatal("保存接口不得返回统计信息", result)
 		}
-		return meta(t, a.Token)
+		return readHash(t, a.Token)
 	}
 
 	t.Run("登录_归属_空账本_0元与同日修改", func(t *testing.T) {
-		initial := meta(t, a.Token)
+		initial := readHash(t, a.Token)
 		if initial.Hash != digest("") {
-			t.Fatalf("新用户元信息错误: %+v", initial)
+			t.Fatalf("新用户摘要错误: %+v", initial)
 		}
 		if len(snapshot(t, a.Token).Items) != 0 {
 			t.Fatal("空账本应返回空数组")
@@ -156,7 +156,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 		if len(snapshot(t, b.Token).Items) != 0 {
 			t.Fatal("客户端自报uid不得改变账目归属")
 		}
-		if meta(t, a2.Token) != same {
+		if readHash(t, a2.Token) != same {
 			t.Fatal("同账号另一会话应读到最新摘要，不能缓存旧摘要")
 		}
 		day := mustCall(t, call, "GET", ledgerPath+"get_user_win_loss_list?start_date=2026-01-02&end_date=2026-01-02", a.Token, nil)
@@ -173,7 +173,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 	})
 
 	t.Run("请求类型_日期边界_鉴权_废弃接口", func(t *testing.T) {
-		before := meta(t, a.Token)
+		before := readHash(t, a.Token)
 		future := utils.BeijingNow().AddDate(0, 0, 1).Format("2006-01-02")
 		bodies := []json.RawMessage{
 			[]byte(`{"play_date":"2026-01-02"}`),
@@ -200,7 +200,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 				t.Fatalf("非法范围未拒绝: %s status=%d err=%v", query, status, err)
 			}
 		}
-		if after := meta(t, a.Token); after != before {
+		if after := readHash(t, a.Token); after != before {
 			t.Fatal("拒绝操作不能改变摘要或记录")
 		}
 		for _, item := range []struct {
@@ -250,7 +250,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 	})
 
 	t.Run("事务取消回滚_摘要与账目同时恢复", func(t *testing.T) {
-		before := meta(t, a.Token)
+		before := readHash(t, a.Token)
 		uid, _ := strconv.ParseUint(a.Uid, 10, 64)
 		ctx, cancel := context.WithCancel(ctx_param.WithDatabase(context.Background(), database))
 		defer cancel()
@@ -269,7 +269,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 		if !canceled || err == nil {
 			t.Fatal("摘要更新后取消事务必须失败")
 		}
-		if after := meta(t, a.Token); after != before {
+		if after := readHash(t, a.Token); after != before {
 			t.Fatal("事务失败不能留下已修改摘要")
 		}
 		var count int
@@ -293,7 +293,7 @@ func TestWinLossHttpAndDatabase(t *testing.T) {
 					return
 				}
 				var result map[string]any
-				if err := jsoniter.Unmarshal(response.Data, &result); err != nil || len(result) != 0 {
+				if err := jsoniter.Unmarshal(response.Data, &result); err != nil || result == nil || len(result) != 0 {
 					errors <- fmt.Errorf("保存应仅返回空data: %s", response.Data)
 					return
 				}
@@ -369,7 +369,7 @@ type wireEnvelope struct {
 	Data    json.RawMessage `json:"data"`
 }
 
-type wireStat struct {
+type wireHash struct {
 	Hash string `json:"win_loss_hash"`
 }
 
@@ -463,13 +463,13 @@ func assertSnapshot(t *testing.T, list wireList) {
 // 独立重算HTTP实际返回的记录，不调用被测Service的摘要方法。
 func validateSnapshot(list wireList) error {
 	if list.Hash == nil || list.Items == nil {
-		return fmt.Errorf("完整快照缺少元信息或明细数组")
+		return fmt.Errorf("完整快照缺少摘要或明细数组")
 	}
 	var canonical strings.Builder
 	previous := ""
 	for _, item := range list.Items {
-		if item.PlayDate <= previous {
-			return fmt.Errorf("完整快照顺序、主键或时间格式无效")
+		if _, err := time.Parse("2006-01-02", item.PlayDate); err != nil || item.PlayDate <= previous {
+			return fmt.Errorf("完整快照日期格式、唯一性或顺序无效")
 		}
 		previous = item.PlayDate
 		fmt.Fprintf(&canonical, "%s|%d\n", item.PlayDate, item.Amount)

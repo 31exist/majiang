@@ -3,7 +3,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const home = path.join(process.env.CLIENT_TEST_BUILD, 'features/home');
 const { EASTER_COPY } = require(path.join(home, 'easter-copy.js'));
-const { splitBlessingText } = require(path.join(home, 'blessing-layout.js'));
+const { BLESSING_PHRASES, splitBlessingText } = require(path.join(home, 'blessing-layout.js'));
+
+test('每条分行规则都能匹配当前祝福文案的完整分句', () => {
+  const clauses = new Set(EASTER_COPY.flatMap(item => [item.title, item.subtitle])
+    .filter(line => !line.startsWith('今日打牌宜'))
+    .flatMap(line => line.split(/[，。！？；、]+/)));
+  for (const [text, parts] of Object.entries(BLESSING_PHRASES)) {
+    assert.ok(clauses.has(text), '分行规则已无对应文案 ' + text);
+    assert.equal(parts.join(''), text);
+  }
+});
 
 test('按短语排版且原文完整', () => {
   for (const entry of EASTER_COPY) {

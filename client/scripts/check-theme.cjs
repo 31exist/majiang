@@ -27,7 +27,7 @@ for (const [name, state] of [['has-win', 'pos'], ['has-loss', 'neg'], ['has-zero
   const rule = overviewSource.match(new RegExp('\\.' + name + '\\s*\\{([^}]+)\\}'));
   const background = rule && rule[1].match(/background:\s*(#[\da-f]{6})/i);
   assert.ok(background, `missing mini-calendar ${name} surface`);
-  const resultRule = overviewSource.match(new RegExp('\\.cell-result\\.' + state + '\\s*\\{([^}]+)\\}', 'i'))?.[1];
+  const resultRule = overviewSource.match(new RegExp('^\\s*\\.' + state + '\\s*\\{([^}]+)\\}', 'im'))?.[1];
   const rawColor = resultRule?.match(/color:\s*([^;]+)/)?.[1].trim();
   const tokenName = rawColor?.match(/^var\(--([\w-]+)\)$/)?.[1];
   const resultColor = tokenName ? tokens[tokenName] : rawColor;
@@ -39,7 +39,6 @@ for (const [fg, bg, label] of pairs) assert.ok(contrast(fg, bg) >= 4.5, `${label
 assert.equal(tokens['font-caption'], 'max(28rpx, 14px)'); assert.equal(tokens['font-body'], 'max(32rpx, 16px)');
 for (const file of pages) {
   const source = read(file);
-  for (const match of source.matchAll(/var\(--([\w-]+)\)/g)) assert.ok(tokens[match[1]], `${file} undefined token ${match[1]}`);
   for (const token of ['color-background', 'color-text', 'color-win', 'color-loss']) assert.ok(source.includes(`var(--${token})`), `${file} missing shared ${token}`);
 }
 assert.match(read('app.wxss'), /@import '\.\/styles\/theme\.wxss'/);
@@ -103,15 +102,23 @@ assert.ok(labels.length >= 8, 'missing home labels');
 for (const character of new Set(labels.join('') + '0123456789年月日起')) {
   assert.ok(glyphs.has(character.codePointAt(0)), `label font missing "${character}"; regenerate scripts/subset-tag-font.py`);
 }
+const usedTokens = new Set();
 function inspect(directory) {
   const entries = fs.readdirSync(directory, { withFileTypes: true });
   assert.ok(entries.length, `empty source directory ${directory}`);
   for (const entry of entries) {
-    if (['unpackage', 'node_modules', '.git', '.hbuilderx'].includes(entry.name)) continue;
-    if (entry.isDirectory()) inspect(path.join(directory, entry.name));
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) inspect(file);
+    else if (entry.name.endsWith('.wxss')) {
+      for (const [, key] of fs.readFileSync(file, 'utf8').matchAll(/var\(--([\w-]+)(?=\s*[,)])/g)) {
+        assert.ok(tokens[key], file + ' undefined token ' + key);
+        usedTokens.add(key);
+      }
+    }
   }
 }
 inspect(root);
+for (const name of Object.keys(tokens)) assert.ok(usedTokens.has(name), 'unused theme token ' + name);
 for (const match of fs.readFileSync(path.join(projectRoot, 'README.md'), 'utf8').matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
   if (!/^(?:https?:|#)/.test(match[1])) assert.ok(fs.existsSync(path.join(projectRoot, match[1].split('#')[0])), `broken README link ${match[1]}`);
 }

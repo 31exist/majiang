@@ -5,11 +5,13 @@ const assert = require('node:assert/strict');
 const root = process.env.CLIENT_TEST_BUILD;
 if (!process.argv.includes('--zone')) {
   for (const timezone of ['Asia/Shanghai', 'UTC', 'America/New_York']) {
-    require('node:child_process').execFileSync(process.execPath, [__filename, '--zone'], {
-      env: { ...process.env, TZ: timezone }, stdio: 'inherit'
+    require('node:test')('公农历与日期选择器逐日核对 ' + timezone, () => {
+      require('node:child_process').execFileSync(process.execPath, [__filename, '--zone'], {
+        env: { ...process.env, TZ: timezone }, stdio: 'inherit'
+      });
     });
   }
-} else (async () => {
+} else {
   const { solarToLunar, solarStrToLunar } = require(path.join(root,'utils/lunar'));
   const { buildDatePicker, MIN_RECORD_DATE } = require(path.join(root,'utils/date'));
   const ref = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../qa/testkit/lunar-hko-reference.json'), 'utf8'));
@@ -57,4 +59,4 @@ if (!process.argv.includes('--zone')) {
   assert.equal(buildDatePicker('2027-01-01', '2026-10-24').date, '2026-01-01');
   for (const [y,m,d] of [[2025,2,29],[2026,2,30],[2026,0,1],[2026,13,1],[1899,12,31],[2100,1,1]]) assert.throws(() => solarToLunar(y,m,d), RangeError);
   console.log(`PASS ${process.env.TZ}: ${count} civil/lunar dates and date-picker options match HKO reference; 7 leap days, month starts, leap months, cross-year and invalid-date guards.`);
-})().catch(error => { console.error(error); process.exitCode = 1; });
+}

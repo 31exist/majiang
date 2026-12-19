@@ -1,4 +1,4 @@
-import { BACKEND_CONFIG, AUTH_STORAGE_KEY } from '../config/backend';
+import { BACKEND_CONFIG } from '../config/backend';
 import { createTransport, type Transport } from '../utils/transport';
 import { createSessionClient } from '../shared/session';
 export type { IdentityScope } from '../shared/session';
@@ -21,12 +21,7 @@ const sessions = createSessionClient({
   getWechatCode: () => new Promise((resolve, reject) => wx.login({
     success: ({code}) => resolve(code),
     fail: () => reject(new Error('微信登录失败，请重试'))
-  })),
-  storageKey: AUTH_STORAGE_KEY,
-  storage: {
-    setStorageSync: (key, value) => wx.setStorageSync(key, value),
-    removeStorageSync: key => wx.removeStorageSync(key)
-  }
+  }))
 });
 export const {
   request, ensureIdentity: ensureVerifiedIdentity, scope: getIdentityScope,

@@ -51,7 +51,7 @@ export function initialHomeView() {
     blessingTitleParts: [] as string[], blessingNoteParts: [] as string[]
   };
 }
-export type HomeView = ReturnType<typeof initialHomeView>;
+type HomeView = ReturnType<typeof initialHomeView>;
 
 function badge(range: StatsRange) {
   return range.startDate ? rangeTagName(range.tagId) || formatRangeDate(range.startDate) + '起' : '';

@@ -1,3 +1,4 @@
+import { LEGACY_AUTH_STORAGE_KEY } from './config/backend';
 import { markAppHidden, consumeReturnHome } from './shared/app-session';
 
 function clearCalendarTarget() {
@@ -6,7 +7,11 @@ function clearCalendarTarget() {
 }
 
 App({
-  onLaunch: clearCalendarTarget,
+  onLaunch() {
+    clearCalendarTarget();
+    // 旧版会写入会话，但每次冷启动都重新登录。仅清理当前环境的旧凭据。
+    try { wx.removeStorageSync(LEGACY_AUTH_STORAGE_KEY); } catch { /* 存储不可用不影响登录。 */ }
+  },
   onHide() {
     markAppHidden();
     clearCalendarTarget();

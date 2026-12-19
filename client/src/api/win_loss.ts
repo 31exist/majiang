@@ -7,10 +7,9 @@ export interface LedgerRecord {
   amount: number;
   isWin: boolean;
   signed: number;
-  updatedAt: null;
 }
 const ROOT = '/api/user_win_loss/';
-export function validateRecordHash(value: unknown) {
+function validateRecordHash(value: unknown) {
   if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) throw new Error('账本摘要格式异常');
   return value;
 }
@@ -21,7 +20,7 @@ function normalizeItem(item: unknown): LedgerRecord {
     throw new Error('账目返回格式异常');
   }
   return {date: item.play_date, amount: Math.abs(item.amount), isWin: item.amount >= 0,
-    signed: item.amount || 0, updatedAt: null};
+    signed: item.amount || 0};
 }
 
 function owned(result: {scope: IdentityScope}) {

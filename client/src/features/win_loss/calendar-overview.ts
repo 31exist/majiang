@@ -2,7 +2,7 @@ import { amountClass, firstMonth, monthInfo, monthTotal, recordClass, shiftMonth
 import type { DateMap } from './repository';
 
 type Month = ReturnType<typeof monthInfo>;
-export interface Screen { windowWidth: number; windowHeight: number }
+interface Screen { windowWidth: number; windowHeight: number }
 export interface Measurement { top: number; height: number }
 
 export function overviewMonths(today: string) {
